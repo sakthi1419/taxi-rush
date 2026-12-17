@@ -109,10 +109,19 @@ function drawTree(x, y) {
     ctx.fill();
 }
 
-// Initialize city
-function initGame() {
+function gameLoop() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
     drawCity();
-    console.log("Taxi Rush city environment loaded!");
+    updatePlayer();
+    drawTaxi();
+
+    requestAnimationFrame(gameLoop);
+}
+
+function initGame() {
+    console.log("Taxi Rush initialized!");
+    gameLoop();
 }
 
 initGame();
