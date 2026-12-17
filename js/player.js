@@ -5,11 +5,12 @@ const player = {
     height: 62,
     angle: 0,
     speed: 0,
-    maxSpeed: 3.5,
-    acceleration: 0.25,
-    friction: 0.9,
-    vx: 0,
-    vy: 0,
+    maxSpeed: 240,        // pixels per second
+    maxReverseSpeed: -120,
+    acceleration: 380,    // pixels per second^2
+    brakeForce: 520,
+    deceleration: 220,    // natural rolling friction
+    turnSpeed: 3.2,       // radians per second
     moving: false
 };
 
@@ -32,8 +33,6 @@ function resetPlayer(x = 400, y = 250, angle = 0) {
     player.y = y;
     player.angle = angle;
     player.speed = 0;
-    player.vx = 0;
-    player.vy = 0;
     player.moving = false;
 }
 
@@ -85,44 +84,53 @@ function drawTaxi() {
     ctx.restore();
 }
 
-function updatePlayer() {
-    let dx = 0;
-    let dy = 0;
+function updatePlayer(dt) {
+    const forward = keys["arrowup"] || keys["w"];
+    const backward = keys["arrowdown"] || keys["s"];
+    const left = keys["arrowleft"] || keys["a"];
+    const right = keys["arrowright"] || keys["d"];
+    const handbrake = keys[" "];
 
-    if (keys["arrowup"] || keys["w"]) dy -= 1;
-    if (keys["arrowdown"] || keys["s"]) dy += 1;
-    if (keys["arrowleft"] || keys["a"]) dx -= 1;
-    if (keys["arrowright"] || keys["d"]) dx += 1;
-
-    player.moving = dx !== 0 || dy !== 0;
-
-    if (player.moving) {
-        const length = Math.hypot(dx, dy);
-        dx /= length;
-        dy /= length;
-
-        player.vx += dx * player.acceleration;
-        player.vy += dy * player.acceleration;
-
-        const currentSpeed = Math.hypot(player.vx, player.vy);
-        if (currentSpeed > player.maxSpeed) {
-            player.vx = (player.vx / currentSpeed) * player.maxSpeed;
-            player.vy = (player.vy / currentSpeed) * player.maxSpeed;
+    // Acceleration, braking, and reversing
+    if (handbrake) {
+        if (player.speed > 0) {
+            player.speed = Math.max(0, player.speed - player.brakeForce * dt);
+        } else if (player.speed < 0) {
+            player.speed = Math.min(0, player.speed + player.brakeForce * dt);
         }
-
-        player.angle = Math.atan2(dy, dx) + Math.PI / 2;
+    } else if (forward) {
+        const accel = player.speed < 0 ? player.brakeForce : player.acceleration;
+        player.speed = Math.min(player.maxSpeed, player.speed + accel * dt);
+    } else if (backward) {
+        const accel = player.speed > 0 ? player.brakeForce : player.acceleration;
+        player.speed = Math.max(player.maxReverseSpeed, player.speed - accel * dt);
     } else {
-        player.vx *= player.friction;
-        player.vy *= player.friction;
-        if (Math.hypot(player.vx, player.vy) < 0.05) {
-            player.vx = 0;
-            player.vy = 0;
+        // Natural deceleration when no throttle is pressed
+        if (player.speed > 0) {
+            player.speed = Math.max(0, player.speed - player.deceleration * dt);
+        } else if (player.speed < 0) {
+            player.speed = Math.min(0, player.speed + player.deceleration * dt);
         }
     }
 
-    player.speed = Math.hypot(player.vx, player.vy);
-    player.x += player.vx;
-    player.y += player.vy;
+    // Rotation-based steering (only steer when moving)
+    if (Math.abs(player.speed) > 5) {
+        const turnFactor = Math.min(1, Math.abs(player.speed) / 100);
+        const direction = player.speed >= 0 ? 1 : -1;
+
+        if (left) {
+            player.angle -= player.turnSpeed * turnFactor * direction * dt;
+        }
+        if (right) {
+            player.angle += player.turnSpeed * turnFactor * direction * dt;
+        }
+    }
+
+    player.moving = Math.abs(player.speed) > 1;
+
+    // Move along the taxi's facing angle (0 rad = facing up)
+    player.x += Math.sin(player.angle) * player.speed * dt;
+    player.y -= Math.cos(player.angle) * player.speed * dt;
 
     checkPlayerBounds();
 }
