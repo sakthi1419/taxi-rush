@@ -128,9 +128,12 @@ function updatePlayer(dt) {
 
     player.moving = Math.abs(player.speed) > 1;
 
+    const prevX = player.x;
+    const prevY = player.y;
+
     // Move along the taxi's facing angle (0 rad = facing up)
     player.x += Math.sin(player.angle) * player.speed * dt;
     player.y -= Math.cos(player.angle) * player.speed * dt;
 
-    checkPlayerBounds();
+    resolvePlayerCollisions(prevX, prevY, typeof currentLevel !== "undefined" ? currentLevel : 0);
 }
