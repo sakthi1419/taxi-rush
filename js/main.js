@@ -12,6 +12,8 @@ function gameLoop(timestamp) {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
     drawCity(currentLevel);
+    updatePassengers(dt);
+    drawPassengers();
     updatePlayer(dt);
     drawTaxi();
 
@@ -20,6 +22,7 @@ function gameLoop(timestamp) {
 
 function initGame() {
     resetPlayer(400, 250, 0);
+    spawnPassengers(currentLevel);
     console.log("Taxi Rush initialized!");
     requestAnimationFrame(gameLoop);
 }
