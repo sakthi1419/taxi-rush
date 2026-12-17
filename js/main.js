@@ -14,6 +14,7 @@ function gameLoop() {
 }
 
 function initGame() {
+    resetPlayer(400, 250, 0);
     console.log("Taxi Rush initialized!");
     gameLoop();
 }

@@ -3,8 +3,13 @@ const player = {
     y: 250,
     width: 42,
     height: 62,
-    speed: 3,
     angle: 0,
+    speed: 0,
+    maxSpeed: 3.5,
+    acceleration: 0.25,
+    friction: 0.9,
+    vx: 0,
+    vy: 0,
     moving: false
 };
 
@@ -22,6 +27,16 @@ window.addEventListener("keyup", (e) => {
     keys[e.key.toLowerCase()] = false;
 });
 
+function resetPlayer(x = 400, y = 250, angle = 0) {
+    player.x = x;
+    player.y = y;
+    player.angle = angle;
+    player.speed = 0;
+    player.vx = 0;
+    player.vy = 0;
+    player.moving = false;
+}
+
 function drawTaxi() {
     ctx.save();
     ctx.translate(player.x, player.y);
@@ -38,7 +53,12 @@ function drawTaxi() {
     ctx.fillStyle = "#FFD21F";
     ctx.fillRect(-19, -29, 38, 58);
 
-    // Windows
+    // Body outline
+    ctx.strokeStyle = "#C99E00";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(-19, -29, 38, 58);
+
+    // Front and rear windows
     ctx.fillStyle = "#7BC8E8";
     ctx.fillRect(-14, -17, 28, 15);
     ctx.fillRect(-14, 5, 28, 12);
@@ -56,6 +76,11 @@ function drawTaxi() {
     ctx.fillStyle = "#FFF6A0";
     ctx.fillRect(-15, -30, 8, 4);
     ctx.fillRect(7, -30, 8, 4);
+
+    // Taillights
+    ctx.fillStyle = "#FF4D4D";
+    ctx.fillRect(-15, 26, 8, 4);
+    ctx.fillRect(7, 26, 8, 4);
 
     ctx.restore();
 }
@@ -76,11 +101,28 @@ function updatePlayer() {
         dx /= length;
         dy /= length;
 
-        player.x += dx * player.speed;
-        player.y += dy * player.speed;
+        player.vx += dx * player.acceleration;
+        player.vy += dy * player.acceleration;
+
+        const currentSpeed = Math.hypot(player.vx, player.vy);
+        if (currentSpeed > player.maxSpeed) {
+            player.vx = (player.vx / currentSpeed) * player.maxSpeed;
+            player.vy = (player.vy / currentSpeed) * player.maxSpeed;
+        }
 
         player.angle = Math.atan2(dy, dx) + Math.PI / 2;
+    } else {
+        player.vx *= player.friction;
+        player.vy *= player.friction;
+        if (Math.hypot(player.vx, player.vy) < 0.05) {
+            player.vx = 0;
+            player.vy = 0;
+        }
     }
+
+    player.speed = Math.hypot(player.vx, player.vy);
+    player.x += player.vx;
+    player.y += player.vy;
 
     checkPlayerBounds();
 }
