@@ -62,7 +62,12 @@ let passengerAnimTime = 0;
 let activePassenger = null;
 let nearbyPassenger = null;
 let activeDestination = null;
+let nearDestination = false;
+let score = 0;
+let deliveriesCompleted = 0;
+let deliveryNotification = null;
 const PICKUP_RADIUS = 55;
+const DROP_OFF_RADIUS = 55;
 
 const LEVEL_DESTINATION_CONFIG = [
     // Level 1: Classic Crossroads
@@ -104,9 +109,33 @@ const LEVEL_DESTINATION_CONFIG = [
 
 window.addEventListener("keydown", (e) => {
     if (e.key.toLowerCase() === "e" && !e.repeat) {
-        tryPickupPassenger();
+        if (activePassenger && activeDestination && nearDestination) {
+            completeDelivery();
+        } else {
+            tryPickupPassenger();
+        }
     }
 });
+
+function completeDelivery() {
+    if (!activePassenger || !activeDestination || !nearDestination) return;
+
+    activePassenger.state = "delivered";
+    score += 100;
+    deliveriesCompleted += 1;
+
+    deliveryNotification = {
+        text: "+100 DELIVERED!",
+        timer: 1.8,
+        maxTimer: 1.8,
+        x: activeDestination.x,
+        y: activeDestination.y - 20
+    };
+
+    activePassenger = null;
+    activeDestination = null;
+    nearDestination = false;
+}
 
 function assignDestination(levelIndex = 0) {
     const options = LEVEL_DESTINATION_CONFIG[levelIndex % LEVEL_DESTINATION_CONFIG.length];
@@ -174,8 +203,22 @@ function spawnPassengers(levelIndex = 0) {
 function updatePassengers(dt) {
     passengerAnimTime += dt;
 
+    if (deliveryNotification) {
+        deliveryNotification.timer -= dt;
+        deliveryNotification.y -= 18 * dt;
+        if (deliveryNotification.timer <= 0) {
+            deliveryNotification = null;
+        }
+    }
+
     nearbyPassenger = null;
-    if (activePassenger !== null) return;
+    nearDestination = false;
+
+    if (activePassenger !== null && activeDestination !== null) {
+        const distToDest = Math.hypot(player.x - activeDestination.x, player.y - activeDestination.y);
+        nearDestination = distToDest <= DROP_OFF_RADIUS;
+        return;
+    }
 
     let closestDist = PICKUP_RADIUS;
     for (const p of passengers) {
@@ -255,8 +298,7 @@ function drawPassengers() {
     }
 }
 
-function drawPickupPrompt(x, y) {
-    const text = "Press E to Pick Up";
+function drawPickupPrompt(x, y, text = "Press E to Pick Up", accentColor = "#FFD21F") {
     ctx.save();
     ctx.font = "bold 12px Arial";
     const textWidth = ctx.measureText(text).width;
@@ -267,18 +309,36 @@ function drawPickupPrompt(x, y) {
 
     ctx.fillStyle = "rgba(23, 32, 51, 0.9)";
     ctx.fillRect(clampedX - boxW / 2, clampedY - boxH / 2, boxW, boxH);
-    ctx.strokeStyle = "#FFD21F";
+    ctx.strokeStyle = accentColor;
     ctx.lineWidth = 2;
     ctx.strokeRect(clampedX - boxW / 2, clampedY - boxH / 2, boxW, boxH);
 
-    ctx.fillStyle = "#FFD21F";
+    ctx.fillStyle = accentColor;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(text, clampedX, clampedY);
     ctx.restore();
+
+    if (nearDestination) {
+        drawPickupPrompt(x, y - 58, "Press E to Drop Off", "#00E676");
+    }
 }
 
 function drawDestination() {
+    if (deliveryNotification) {
+        const alpha = Math.max(0, deliveryNotification.timer / deliveryNotification.maxTimer);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.font = "bold 16px Arial";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#00E676";
+        ctx.strokeStyle = "#172033";
+        ctx.lineWidth = 3;
+        ctx.strokeText(deliveryNotification.text, deliveryNotification.x, deliveryNotification.y);
+        ctx.fillText(deliveryNotification.text, deliveryNotification.x, deliveryNotification.y);
+        ctx.restore();
+    }
+
     if (!activePassenger || !activeDestination) return;
 
     const pulse = 0.5 + 0.5 * Math.sin(passengerAnimTime * 5);
@@ -336,4 +396,8 @@ function drawDestination() {
     }
 
     ctx.restore();
+
+    if (nearDestination) {
+        drawPickupPrompt(x, y - 58, "Press E to Drop Off", "#00E676");
+    }
 }

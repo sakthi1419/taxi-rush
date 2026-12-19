@@ -32,11 +32,11 @@ function drawHUD() {
         ctx.fillText("PASSENGER: NONE (Find a waiting passenger)", canvas.width / 2, 17);
     }
 
-    // Waiting count
+    // Waiting & score/delivered stats
     const waitingCount = passengers.filter((p) => p.state === "waiting").length;
     ctx.fillStyle = "#A5D6A7";
     ctx.textAlign = "right";
-    ctx.fillText(`WAITING: ${waitingCount}`, canvas.width - 16, 17);
+    ctx.fillText(`SCORE: ${score}  |  DELIVERED: ${deliveriesCompleted}  |  WAIT: ${waitingCount}`, canvas.width - 16, 17);
 
     ctx.restore();
 }
