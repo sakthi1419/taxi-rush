@@ -57,6 +57,14 @@ const LEVEL_PASSENGER_CONFIG = [
 const SHIRT_COLORS = ["#E53935", "#1E88E5", "#43A047", "#FB8C00", "#8E24AA"];
 const HAIR_COLORS = ["#2C1B18", "#5D4037", "#D7A86E", "#1C1C1C"];
 
+const LEVEL_NAMES = [
+    "Taxi Training",
+    "Twin Avenues",
+    "Downtown Grid",
+    "Harbor Loop",
+    "Rush Hour Plaza"
+];
+
 let passengers = [];
 let passengerAnimTime = 0;
 let activePassenger = null;
@@ -69,9 +77,12 @@ let levelDeliveriesCompleted = 0;
 let levelTargetDeliveries = 3;
 let deliveryTimeLeft = 0;
 let deliveryNotification = null;
+let levelComplete = false;
+let hasDriven = false;
 const PICKUP_RADIUS = 55;
 const DROP_OFF_RADIUS = 55;
 const DELIVERY_TIME_LIMIT = 25;
+const TRAINING_TIME_LIMIT = 35;
 
 const LEVEL_DESTINATION_CONFIG = [
     // Level 1: Classic Crossroads
@@ -112,14 +123,24 @@ const LEVEL_DESTINATION_CONFIG = [
 ];
 
 window.addEventListener("keydown", (e) => {
-    if (e.key.toLowerCase() === "e" && !e.repeat) {
+    const key = e.key.toLowerCase();
+    if (key === "e" && !e.repeat) {
         if (activePassenger && activeDestination && nearDestination) {
             completeDelivery();
         } else {
             tryPickupPassenger();
         }
+    } else if (key === "n" && !e.repeat && levelComplete) {
+        nextLevel();
     }
 });
+
+function nextLevel() {
+    if (typeof currentLevel === "undefined") return;
+    currentLevel = (currentLevel + 1) % LEVEL_LAYOUTS.length;
+    resetPlayer(400, 250, 0);
+    spawnPassengers(currentLevel);
+}
 
 function completeDelivery() {
     if (!activePassenger || !activeDestination || !nearDestination) return;
@@ -144,6 +165,10 @@ function completeDelivery() {
     activeDestination = null;
     nearDestination = false;
     deliveryTimeLeft = 0;
+
+    if (levelDeliveriesCompleted >= levelTargetDeliveries) {
+        levelComplete = true;
+    }
 }
 
 function assignDestination(levelIndex = 0) {
@@ -162,8 +187,9 @@ function tryPickupPassenger() {
     nearbyPassenger.state = "picked_up";
     activePassenger = nearbyPassenger;
     nearbyPassenger = null;
-    deliveryTimeLeft = DELIVERY_TIME_LIMIT;
-    assignDestination(typeof currentLevel !== "undefined" ? currentLevel : 0);
+    const lvl = typeof currentLevel !== "undefined" ? currentLevel : 0;
+    deliveryTimeLeft = lvl === 0 ? TRAINING_TIME_LIMIT : DELIVERY_TIME_LIMIT;
+    assignDestination(lvl);
 }
 
 function isPointClearOfObstacles(x, y, size, obstacles) {
@@ -184,6 +210,7 @@ function spawnPassengers(levelIndex = 0) {
     nearDestination = false;
     deliveryTimeLeft = 0;
     levelDeliveriesCompleted = 0;
+    levelComplete = false;
     const config = LEVEL_PASSENGER_CONFIG[levelIndex % LEVEL_PASSENGER_CONFIG.length];
     levelTargetDeliveries = config.count;
     const obstacles = getLevelObstacles(levelIndex);
@@ -216,6 +243,7 @@ function spawnPassengers(levelIndex = 0) {
 
 function updatePassengers(dt) {
     passengerAnimTime += dt;
+    if (player.moving) hasDriven = true;
 
     if (deliveryNotification) {
         deliveryNotification.timer -= dt;
