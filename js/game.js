@@ -61,7 +61,46 @@ let passengers = [];
 let passengerAnimTime = 0;
 let activePassenger = null;
 let nearbyPassenger = null;
+let activeDestination = null;
 const PICKUP_RADIUS = 55;
+
+const LEVEL_DESTINATION_CONFIG = [
+    // Level 1: Classic Crossroads
+    [
+        { x: 640, y: 205, label: "Hotel" },
+        { x: 120, y: 295, label: "Shop" },
+        { x: 400, y: 60, label: "North Ave" },
+        { x: 400, y: 440, label: "South Ave" }
+    ],
+    // Level 2: Twin Avenues
+    [
+        { x: 650, y: 155, label: "Mall" },
+        { x: 110, y: 360, label: "Park" },
+        { x: 650, y: 360, label: "Cinema" },
+        { x: 400, y: 55, label: "Diner" }
+    ],
+    // Level 3: Downtown Grid
+    [
+        { x: 90, y: 250, label: "Bakery" },
+        { x: 400, y: 250, label: "Station" },
+        { x: 700, y: 250, label: "Bank" },
+        { x: 232, y: 430, label: "Clinic" }
+    ],
+    // Level 4: Harbor Loop
+    [
+        { x: 130, y: 122, label: "North Pier" },
+        { x: 670, y: 122, label: "Market" },
+        { x: 130, y: 377, label: "Harbor" },
+        { x: 670, y: 377, label: "Plaza" }
+    ],
+    // Level 5: Rush Hour Plaza
+    [
+        { x: 85, y: 145, label: "Tower" },
+        { x: 715, y: 145, label: "Hotel" },
+        { x: 85, y: 355, label: "Mall" },
+        { x: 715, y: 355, label: "Airport" }
+    ]
+];
 
 window.addEventListener("keydown", (e) => {
     if (e.key.toLowerCase() === "e" && !e.repeat) {
@@ -69,12 +108,23 @@ window.addEventListener("keydown", (e) => {
     }
 });
 
+function assignDestination(levelIndex = 0) {
+    const options = LEVEL_DESTINATION_CONFIG[levelIndex % LEVEL_DESTINATION_CONFIG.length];
+    const farOptions = options.filter(
+        (d) => Math.hypot(d.x - player.x, d.y - player.y) > 120
+    );
+    const pool = farOptions.length > 0 ? farOptions : options;
+    const chosen = pool[Math.floor(Math.random() * pool.length)];
+    activeDestination = { x: chosen.x, y: chosen.y, label: chosen.label };
+}
+
 function tryPickupPassenger() {
     if (activePassenger !== null || nearbyPassenger === null) return;
 
     nearbyPassenger.state = "picked_up";
     activePassenger = nearbyPassenger;
     nearbyPassenger = null;
+    assignDestination(typeof currentLevel !== "undefined" ? currentLevel : 0);
 }
 
 function isPointClearOfObstacles(x, y, size, obstacles) {
@@ -91,6 +141,7 @@ function spawnPassengers(levelIndex = 0) {
     passengers = [];
     activePassenger = null;
     nearbyPassenger = null;
+    activeDestination = null;
     const config = LEVEL_PASSENGER_CONFIG[levelIndex % LEVEL_PASSENGER_CONFIG.length];
     const obstacles = getLevelObstacles(levelIndex);
 
@@ -224,5 +275,65 @@ function drawPickupPrompt(x, y) {
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(text, clampedX, clampedY);
+    ctx.restore();
+}
+
+function drawDestination() {
+    if (!activePassenger || !activeDestination) return;
+
+    const pulse = 0.5 + 0.5 * Math.sin(passengerAnimTime * 5);
+    const { x, y, label } = activeDestination;
+
+    ctx.save();
+
+    // Pulsing destination zone
+    ctx.fillStyle = `rgba(76, 175, 80, ${0.22 + pulse * 0.18})`;
+    ctx.beginPath();
+    ctx.arc(x, y, 24 + pulse * 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = "#00E676";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(x, y, 20, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Floating DROP OFF label
+    ctx.fillStyle = "#172033";
+    ctx.fillRect(x - 36, y - 38, 72, 18);
+    ctx.strokeStyle = "#00E676";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(x - 36, y - 38, 72, 18);
+
+    ctx.fillStyle = "#00E676";
+    ctx.font = "bold 10px Arial";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(label.toUpperCase(), x, y - 29);
+
+    // Directional navigation arrow around the taxi
+    const dx = x - player.x;
+    const dy = y - player.y;
+    const dist = Math.hypot(dx, dy);
+
+    if (dist > 45) {
+        const angle = Math.atan2(dy, dx);
+        const arrowDist = 48;
+        const ax = player.x + Math.cos(angle) * arrowDist;
+        const ay = player.y + Math.sin(angle) * arrowDist;
+
+        ctx.translate(ax, ay);
+        ctx.rotate(angle);
+
+        ctx.fillStyle = "#00E676";
+        ctx.beginPath();
+        ctx.moveTo(10, 0);
+        ctx.lineTo(-6, -6);
+        ctx.lineTo(-3, 0);
+        ctx.lineTo(-6, 6);
+        ctx.closePath();
+        ctx.fill();
+    }
+
     ctx.restore();
 }

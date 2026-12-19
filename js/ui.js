@@ -19,9 +19,12 @@ function drawHUD() {
     ctx.textAlign = "left";
     ctx.fillText(`LEVEL ${currentLevel + 1} / ${LEVEL_LAYOUTS.length}`, 16, 17);
 
-    // Active passenger status
+    // Active passenger & destination status
     ctx.textAlign = "center";
-    if (activePassenger) {
+    if (activePassenger && activeDestination) {
+        ctx.fillStyle = "#4FC3F7";
+        ctx.fillText(`PASSENGER #${activePassenger.id} → DEST: ${activeDestination.label.toUpperCase()}`, canvas.width / 2, 17);
+    } else if (activePassenger) {
         ctx.fillStyle = "#4FC3F7";
         ctx.fillText(`PASSENGER: #${activePassenger.id} (${activePassenger.label}) - ON BOARD`, canvas.width / 2, 17);
     } else {

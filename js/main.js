@@ -14,6 +14,7 @@ function gameLoop(timestamp) {
     drawCity(currentLevel);
     updatePassengers(dt);
     drawPassengers();
+    drawDestination();
     updatePlayer(dt);
     drawTaxi();
     drawHUD();
