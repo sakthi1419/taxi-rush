@@ -1,3 +1,7 @@
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+let currentLevel = 0;
+
 const LEVEL_PASSENGER_CONFIG = [
     // Level 1: Classic Crossroads
     {
@@ -13,10 +17,10 @@ const LEVEL_PASSENGER_CONFIG = [
     {
         count: 4,
         spawnPoints: [
-            { x: 110, y: 98, label: "Diner" },
-            { x: 650, y: 98, label: "Mall" },
-            { x: 110, y: 302, label: "Park" },
-            { x: 650, y: 418, label: "Cinema" },
+            { x: 110, y: 150, label: "Diner" },
+            { x: 650, y: 150, label: "Mall" },
+            { x: 110, y: 360, label: "Park" },
+            { x: 650, y: 360, label: "Cinema" },
             { x: 260, y: 215, label: "Plaza" }
         ]
     },
@@ -84,6 +88,7 @@ let deliveryNotification = null;
 let levelComplete = false;
 let hasDriven = false;
 let gameState = "menu"; // "playing", "level_complete", "game_over", "menu"
+let menuScreen = "main";
 let gameOverReason = "";
 const storedUnlockedLevel = Number.parseInt(localStorage.getItem("taxiRushUnlockedLevel") || "0", 10);
 const storedBestScore = Number.parseInt(localStorage.getItem("taxiRushBestScore") || "0", 10);
@@ -192,9 +197,22 @@ function restartLevel() {
     startLevel(currentLevel);
 }
 
+function startNewGame() {
+    score = 0;
+    deliveriesCompleted = 0;
+    return startLevel(0);
+}
+
+function selectLevel(levelIndex) {
+    score = 0;
+    deliveriesCompleted = 0;
+    return startLevel(levelIndex);
+}
+
 function continueToNextLevel() {
     if (currentLevel >= LEVEL_LAYOUTS.length - 1) {
         gameState = "menu";
+        menuScreen = "main";
         return;
     }
     startLevel(currentLevel + 1);
@@ -202,6 +220,7 @@ function continueToNextLevel() {
 
 function goToMainMenu() {
     gameState = "menu";
+    menuScreen = "main";
 }
 
 function nextLevel() {
@@ -211,6 +230,7 @@ function nextLevel() {
 function completeDelivery() {
     if (!activePassenger || !activeDestination || !nearDestination) return;
 
+    playDeliverySuccessSound();
     activePassenger.state = "delivered";
     const timeBonus = Math.ceil(deliveryTimeLeft) * 5;
     const points = currentLevel === 4
@@ -262,6 +282,7 @@ function assignDestination(levelIndex = 0) {
 function tryPickupPassenger() {
     if (activePassenger !== null || nearbyPassenger === null) return;
 
+    playPassengerPickupSound();
     nearbyPassenger.state = "picked_up";
     activePassenger = nearbyPassenger;
     nearbyPassenger = null;
@@ -686,12 +707,14 @@ function updateTraffic(dt) {
             }
             if (trafficHitCooldown <= 0) {
                 trafficHitCooldown = 1.0;
+                playTrafficCollisionSound();
                 const isHighway = lvl >= 3;
                 if (isHighway) {
                     score = Math.max(0, score - 25);
                     if (activePassenger) {
                         deliveryTimeLeft = Math.max(0, deliveryTimeLeft - 3);
                     }
+                    playTrafficCollisionSound();
                 }
                 deliveryNotification = {
                     text: lvl === 4

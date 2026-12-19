@@ -114,6 +114,7 @@ let uiButtons = [];
 
 canvas.addEventListener("click", (e) => {
     if (gameState === "playing") return;
+    startBackgroundMusic();
 
     const rect = canvas.getBoundingClientRect();
     const scaleX = canvas.width / rect.width;
@@ -161,8 +162,17 @@ function drawOverlayScreen() {
     ctx.fillStyle = "rgba(15, 22, 36, 0.85)";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    const panelW = 460;
-    const panelH = 310;
+    let panelW = 460;
+    let panelH = 310;
+    if (gameState === "menu") {
+        const panelSizes = {
+            main: [430, 390],
+            levels: [520, 400],
+            how_to_play: [600, 410],
+            settings: [520, 360]
+        };
+        [panelW, panelH] = panelSizes[menuScreen] || panelSizes.main;
+    }
     const panelX = (canvas.width - panelW) / 2;
     const panelY = (canvas.height - panelH) / 2;
 
@@ -220,14 +230,33 @@ function drawOverlayScreen() {
 
         drawButton(panelX + 85, panelY + 225, 135, 42, "RESTART", "#FFD21F", "#172033", restartLevel);
         drawButton(panelX + 240, panelY + 225, 135, 42, "MAIN MENU", "#4FC3F7", "#172033", goToMainMenu);
-    } else if (gameState === "menu") {
+    } else if (gameState === "menu" && menuScreen === "main") {
+        ctx.fillStyle = "#FFD21F";
+        ctx.font = "bold 36px Arial";
+        ctx.fillText("TAXI RUSH", canvas.width / 2, panelY + 52);
+        ctx.fillStyle = "#A5D6A7";
+        ctx.font = "14px Arial";
+        ctx.fillText("CITY CAB DRIVER  •  PICK UP. RACE. DELIVER.", canvas.width / 2, panelY + 88);
+        ctx.fillStyle = "#FFFFFF";
+        ctx.fillText(`BEST SCORE: ${bestScore}`, canvas.width / 2, panelY + 111);
+
+        drawButton(panelX + 75, panelY + 135, panelW - 150, 42, "PLAY GAME", "#00E676", "#172033", startNewGame);
+        drawButton(panelX + 75, panelY + 188, panelW - 150, 42, "LEVEL SELECTION", "#FFD21F", "#172033", () => {
+            menuScreen = "levels";
+        });
+        drawButton(panelX + 75, panelY + 241, panelW - 150, 42, "HOW TO PLAY", "#4FC3F7", "#172033", () => {
+            menuScreen = "how_to_play";
+        });
+        drawButton(panelX + 75, panelY + 294, panelW - 150, 42, "SETTINGS", "#7799B8", "#172033", () => {
+            menuScreen = "settings";
+        });
+    } else if (gameState === "menu" && menuScreen === "levels") {
         ctx.fillStyle = "#FFD21F";
         ctx.font = "bold 28px Arial";
-        ctx.fillText("TAXI RUSH", canvas.width / 2, panelY + 40);
-
+        ctx.fillText("SELECT A LEVEL", canvas.width / 2, panelY + 42);
         ctx.fillStyle = "#DDD";
         ctx.font = "14px Arial";
-        ctx.fillText(`Select a Level (Best Score: ${bestScore})`, canvas.width / 2, panelY + 75);
+        ctx.fillText(`Best Score: ${bestScore}  •  Complete a level to unlock the next`, canvas.width / 2, panelY + 75);
 
         for (let i = 0; i < LEVEL_LAYOUTS.length; i++) {
             const locked = i > unlockedLevel;
@@ -235,17 +264,74 @@ function drawOverlayScreen() {
             const status = locked ? "LOCKED" : "UNLOCKED";
             const label = `Level ${i + 1}: ${LEVEL_NAMES[i]} (${status})`;
             drawButton(
-                panelX + 60,
+                panelX + 40,
                 btnY,
-                panelW - 120,
+                panelW - 80,
                 30,
                 label,
                 "#FFD21F",
                 "#172033",
-                () => startLevel(i),
+                () => selectLevel(i),
                 locked
             );
         }
+        drawButton(panelX + 150, panelY + 340, 220, 38, "BACK TO MAIN MENU", "#4FC3F7", "#172033", () => {
+            menuScreen = "main";
+        });
+    } else if (gameState === "menu" && menuScreen === "how_to_play") {
+        ctx.fillStyle = "#FFD21F";
+        ctx.font = "bold 28px Arial";
+        ctx.textAlign = "center";
+        ctx.fillText("HOW TO PLAY", canvas.width / 2, panelY + 45);
+
+        const instructions = [
+            "Drive with Arrow Keys or WASD; hold Space to brake.",
+            "Pick up a waving passenger by driving close and pressing E.",
+            "Follow the green navigation arrow to the passenger's destination.",
+            "Stop inside the green marker and press E to complete the delivery.",
+            "Deliver before the fare countdown expires; Level 5 also has a 180-second overall timer.",
+            "Earn points for deliveries. Fast, collision-free Level 5 fares earn extra bonuses.",
+            "Avoid moving traffic and orange barriers. Level 5 collisions cost points and fare time."
+        ];
+        ctx.textAlign = "left";
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = "14px Arial";
+        for (let i = 0; i < instructions.length; i++) {
+            ctx.fillText(instructions[i], panelX + 34, panelY + 105 + i * 34);
+        }
+        drawButton(panelX + 190, panelY + 350, 220, 38, "BACK TO MAIN MENU", "#4FC3F7", "#172033", () => {
+            menuScreen = "main";
+        });
+    } else if (gameState === "menu" && menuScreen === "settings") {
+        ctx.fillStyle = "#FFD21F";
+        ctx.font = "bold 28px Arial";
+        ctx.fillText("SETTINGS", canvas.width / 2, panelY + 48);
+        ctx.fillStyle = "#DDD";
+        ctx.font = "14px Arial";
+        ctx.fillText("Music and sound effects can be muted independently.", canvas.width / 2, panelY + 82);
+        drawButton(
+            panelX + 70,
+            panelY + 125,
+            panelW - 140,
+            42,
+            `BACKGROUND MUSIC: ${musicMuted ? "OFF" : "ON"}`,
+            "#FFD21F",
+            "#172033",
+            () => toggleMusicMuted()
+        );
+        drawButton(
+            panelX + 70,
+            panelY + 185,
+            panelW - 140,
+            42,
+            `SOUND EFFECTS: ${soundEffectsMuted ? "OFF" : "ON"}`,
+            "#4FC3F7",
+            "#172033",
+            () => toggleSoundEffectsMuted()
+        );
+        drawButton(panelX + 150, panelY + 270, 220, 38, "BACK TO MAIN MENU", "#7799B8", "#172033", () => {
+            menuScreen = "main";
+        });
     }
 
     ctx.restore();

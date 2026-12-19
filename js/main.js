@@ -1,7 +1,3 @@
-const canvas = document.getElementById("gameCanvas");
-const ctx = canvas.getContext("2d");
-
-let currentLevel = 0;
 let lastTime = 0;
 
 function gameLoop(timestamp) {
@@ -19,6 +15,7 @@ function gameLoop(timestamp) {
             updatePlayer(dt);
         }
     }
+    updateEngineSound(gameState === "playing" ? player.speed : 0);
     drawPassengers();
     drawDestination();
     drawTraffic();
