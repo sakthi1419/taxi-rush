@@ -1,7 +1,7 @@
 function drawHUD() {
     ctx.save();
     const isUltimateRush = currentLevel === 4;
-    const hudHeight = isUltimateRush ? 64 : 38;
+    const hudHeight = isUltimateRush ? 66 : 58;
 
     ctx.fillStyle = "rgba(23, 32, 51, 0.88)";
     ctx.fillRect(0, 0, canvas.width, hudHeight);
@@ -25,7 +25,7 @@ function drawHUD() {
     ctx.textAlign = "center";
     if (levelComplete) {
         ctx.fillStyle = "#00E676";
-        ctx.fillText("LEVEL COMPLETE! PRESS N FOR NEXT LEVEL", canvas.width / 2 + 25, 19);
+        ctx.fillText("LEVEL COMPLETE — CONTINUE TO ADVANCE", canvas.width / 2, 19);
     } else if (isUltimateRush) {
         ctx.fillStyle = "#4FC3F7";
         ctx.fillText(`SIX FARES: ${levelDeliveriesCompleted}/6 DELIVERED`, canvas.width / 2, 19);
@@ -53,75 +53,101 @@ function drawHUD() {
     // Right: Score & Total Deliveries
     ctx.fillStyle = "#FFFFFF";
     ctx.textAlign = "right";
-    ctx.fillText(`SCORE: ${score}`, canvas.width - 14, 19);
+    ctx.fillText(`SCORE: ${score}`, canvas.width - 104, 19);
 
-    if (isUltimateRush) {
-        const passengerStatus = activePassenger
-            ? `ON BOARD: ${activePassenger.label.toUpperCase()}`
-            : (nearbyPassenger
-                ? `PICK UP: ${nearbyPassenger.label.toUpperCase()}`
-                : "PASSENGER: WAITING");
-        const deadline = activePassenger ? `${Math.ceil(deliveryTimeLeft)}s` : "--";
+    const nextPassenger = passengers.find((passenger) => passenger.state === "waiting");
+    const passengerStatus = activePassenger
+        ? `ON BOARD: ${activePassenger.label.toUpperCase()}`
+        : (nearbyPassenger
+            ? `PICK UP: ${nearbyPassenger.label.toUpperCase()}`
+            : (nextPassenger ? `NEXT: ${nextPassenger.label.toUpperCase()}` : "ALL PASSENGERS DELIVERED"));
+    const deadline = activePassenger ? `${Math.ceil(deliveryTimeLeft)}s` : "--";
 
-        ctx.font = "bold 11px Arial";
-        ctx.textBaseline = "middle";
-        ctx.fillStyle = Math.ceil(deliveryTimeLeft) <= 5 && activePassenger ? "#FF5252" : "#FFFFFF";
-        ctx.textAlign = "left";
-        ctx.fillText(`FARE DEADLINE: ${deadline}`, 14, 51);
-        ctx.textAlign = "center";
-        ctx.fillStyle = "#A5D6A7";
-        ctx.fillText(passengerStatus, canvas.width / 2, 51);
-        ctx.textAlign = "right";
-        ctx.fillStyle = levelTimeLeft <= 30 ? "#FF5252" : "#FFD21F";
-        ctx.fillText(`RUSH TIMER: ${Math.ceil(levelTimeLeft)}s`, canvas.width - 14, 51);
-    }
+    ctx.font = "bold 11px Arial";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = activePassenger && deliveryTimeLeft <= 5 ? "#FF5252" : "#FFFFFF";
+    ctx.textAlign = "left";
+    ctx.fillText(`FARE: ${deadline}`, 14, 48);
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#A5D6A7";
+    ctx.fillText(passengerStatus, canvas.width / 2, 48);
+    ctx.textAlign = "right";
+    ctx.fillStyle = isUltimateRush && levelTimeLeft <= 30 ? "#FF5252" : "#FFD21F";
+    ctx.fillText(
+        isUltimateRush
+            ? `RUSH: ${Math.ceil(levelTimeLeft)}s`
+            : `DELIVERED: ${levelDeliveriesCompleted}/${levelTargetDeliveries}`,
+        canvas.width - 104,
+        48
+    );
 
     ctx.restore();
 
-    if (currentLevel === 0) {
+    if (gameState === "playing") {
         drawTutorialBanner();
+        drawPauseControl();
     }
+}
+
+function drawPauseControl() {
+    ctx.save();
+    ctx.fillStyle = "rgba(255, 210, 31, 0.18)";
+    ctx.fillRect(718, 5, 72, 27);
+    ctx.strokeStyle = "#FFD21F";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(718, 5, 72, 27);
+    ctx.fillStyle = "#FFD21F";
+    ctx.font = "bold 11px Arial";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("Ⅱ  PAUSE", 754, 19);
+    ctx.restore();
 }
 
 function drawTutorialBanner() {
     let stepText = "";
-    if (levelComplete) {
-        stepText = "Training Complete! Press N to advance to Level 2.";
-    } else if (!hasDriven) {
-        stepText = "Step 1: Drive with WASD or Arrow Keys (Space to Brake).";
+    if (currentLevel === 0 && !hasDriven) {
+        stepText = "DRIVE: Arrow Keys / WASD  •  BRAKE: Space  •  PAUSE: P or Esc";
     } else if (activePassenger === null) {
-        stepText = `Step 2: Drive to a waiting passenger (!) and press E to Pick Up (${levelDeliveriesCompleted}/${levelTargetDeliveries}).`;
+        stepText = `PICK UP: find a waving passenger and press E  •  DELIVERIES: ${levelDeliveriesCompleted}/${levelTargetDeliveries}`;
     } else {
-        stepText = "Step 3: Follow the green arrow to the Destination and press E to Drop Off.";
+        stepText = `ON BOARD: follow the green arrow, stop at the marker, and press E  •  FARE TIME: ${Math.ceil(deliveryTimeLeft)}s`;
     }
 
     ctx.save();
     ctx.fillStyle = "rgba(23, 32, 51, 0.85)";
-    ctx.fillRect(90, canvas.height - 34, canvas.width - 180, 26);
+    ctx.fillRect(25, canvas.height - 38, canvas.width - 50, 30);
     ctx.strokeStyle = "#FFD21F";
     ctx.lineWidth = 1.5;
-    ctx.strokeRect(90, canvas.height - 34, canvas.width - 180, 26);
+    ctx.strokeRect(25, canvas.height - 38, canvas.width - 50, 30);
 
     ctx.fillStyle = "#FFD21F";
-    ctx.font = "bold 12px Arial";
+    ctx.font = "bold 11px Arial";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(stepText, canvas.width / 2, canvas.height - 21);
+    ctx.fillText(stepText, canvas.width / 2, canvas.height - 23);
     ctx.restore();
 }
 
 let uiButtons = [];
+let overlayFade = 0;
+let lastOverlayKey = "";
 
 canvas.addEventListener("click", (e) => {
-    if (gameState === "playing") return;
-    startBackgroundMusic();
-
     const rect = canvas.getBoundingClientRect();
     const scaleX = canvas.width / rect.width;
     const scaleY = canvas.height / rect.height;
     const mx = (e.clientX - rect.left) * scaleX;
     const my = (e.clientY - rect.top) * scaleY;
 
+    if (gameState === "playing") {
+        if (mx >= 718 && mx <= 790 && my >= 5 && my <= 32) {
+            pauseGame();
+        }
+        return;
+    }
+
+    startBackgroundMusic();
     for (const btn of uiButtons) {
         if (
             !btn.disabled &&
@@ -156,9 +182,21 @@ function drawButton(x, y, width, height, label, bgColor, textColor, onClick, dis
 
 function drawOverlayScreen() {
     uiButtons = [];
-    if (gameState === "playing") return;
+    if (gameState === "playing") {
+        overlayFade = 0;
+        lastOverlayKey = "playing";
+        return;
+    }
+
+    const overlayKey = `${gameState}:${gameState === "menu" ? menuScreen : ""}`;
+    if (overlayKey !== lastOverlayKey) {
+        overlayFade = 0;
+        lastOverlayKey = overlayKey;
+    }
+    overlayFade = Math.min(1, overlayFade + 0.12);
 
     ctx.save();
+    ctx.globalAlpha = overlayFade;
     ctx.fillStyle = "rgba(15, 22, 36, 0.85)";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
@@ -169,9 +207,13 @@ function drawOverlayScreen() {
             main: [430, 390],
             levels: [520, 400],
             how_to_play: [600, 410],
-            settings: [520, 360]
+            settings: [520, 360],
+            paused: [420, 290]
         };
         [panelW, panelH] = panelSizes[menuScreen] || panelSizes.main;
+    } else if (gameState === "paused") {
+        panelW = 420;
+        panelH = 290;
     }
     const panelX = (canvas.width - panelW) / 2;
     const panelY = (canvas.height - panelH) / 2;
@@ -185,7 +227,17 @@ function drawOverlayScreen() {
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
 
-    if (gameState === "level_complete") {
+    if (gameState === "paused") {
+        ctx.fillStyle = "#FFD21F";
+        ctx.font = "bold 30px Arial";
+        ctx.fillText("PAUSED", canvas.width / 2, panelY + 53);
+        ctx.fillStyle = "#D8E0EA";
+        ctx.font = "15px Arial";
+        ctx.fillText("Your taxi and mission timers are on hold.", canvas.width / 2, panelY + 85);
+        drawButton(panelX + 70, panelY + 112, panelW - 140, 38, "RESUME", "#00E676", "#172033", resumeGame);
+        drawButton(panelX + 70, panelY + 160, panelW - 140, 38, "RESTART LEVEL", "#FFD21F", "#172033", restartLevel);
+        drawButton(panelX + 70, panelY + 208, panelW - 140, 38, "RETURN TO MAIN MENU", "#4FC3F7", "#172033", goToMainMenu);
+    } else if (gameState === "level_complete") {
         const finalLevelComplete = currentLevel === LEVEL_LAYOUTS.length - 1;
         ctx.fillStyle = "#00E676";
         ctx.font = "bold 26px Arial";
@@ -285,19 +337,22 @@ function drawOverlayScreen() {
         ctx.fillText("HOW TO PLAY", canvas.width / 2, panelY + 45);
 
         const instructions = [
-            "Drive with Arrow Keys or WASD; hold Space to brake.",
-            "Pick up a waving passenger by driving close and pressing E.",
-            "Follow the green navigation arrow to the passenger's destination.",
-            "Stop inside the green marker and press E to complete the delivery.",
-            "Deliver before the fare countdown expires; Level 5 also has a 180-second overall timer.",
-            "Earn points for deliveries. Fast, collision-free Level 5 fares earn extra bonuses.",
-            "Avoid moving traffic and orange barriers. Level 5 collisions cost points and fare time."
+            "Drive: Arrow Keys or WASD. Hold Space to brake.",
+            "Pickup: approach a waving passenger, then press E.",
+            "Navigation: follow the green arrow to the destination.",
+            "Delivery: stop in the green marker and press E.",
+            "Deadlines: deliver before the fare countdown reaches zero.",
+            "Level 5: finish all six fares within the 180-second rush timer.",
+            "Scoring: fast, collision-free Level 5 fares earn bonuses.",
+            "Hazards: avoid moving traffic and orange road barriers.",
+            "Level 5 collisions cost points and shorten the active fare timer.",
+            "Pause or resume anytime with P or Escape."
         ];
         ctx.textAlign = "left";
         ctx.fillStyle = "#FFFFFF";
-        ctx.font = "14px Arial";
+        ctx.font = "13px Arial";
         for (let i = 0; i < instructions.length; i++) {
-            ctx.fillText(instructions[i], panelX + 34, panelY + 105 + i * 34);
+            ctx.fillText(instructions[i], panelX + 34, panelY + 95 + i * 25);
         }
         drawButton(panelX + 190, panelY + 350, 220, 38, "BACK TO MAIN MENU", "#4FC3F7", "#172033", () => {
             menuScreen = "main";

@@ -77,6 +77,7 @@ let activePassenger = null;
 let nearbyPassenger = null;
 let activeDestination = null;
 let nearDestination = false;
+let deliveryParticles = [];
 let score = 0;
 let deliveriesCompleted = 0;
 let levelDeliveriesCompleted = 0;
@@ -145,13 +146,20 @@ const LEVEL_DESTINATION_CONFIG = [
 
 window.addEventListener("keydown", (e) => {
     const key = e.key.toLowerCase();
-    if (key === "e" && !e.repeat) {
+    if ((key === "escape" || key === "p") && !e.repeat) {
+        e.preventDefault();
+        if (gameState === "playing") {
+            pauseGame();
+        } else if (gameState === "paused") {
+            resumeGame();
+        }
+    } else if (key === "e" && !e.repeat && gameState === "playing") {
         if (activePassenger && activeDestination && nearDestination) {
             completeDelivery();
         } else {
             tryPickupPassenger();
         }
-    } else if (key === "n" && !e.repeat && levelComplete) {
+    } else if (key === "n" && !e.repeat && levelComplete && gameState === "level_complete") {
         nextLevel();
     }
 });
@@ -197,6 +205,18 @@ function restartLevel() {
     startLevel(currentLevel);
 }
 
+function pauseGame() {
+    if (gameState === "playing") {
+        gameState = "paused";
+    }
+}
+
+function resumeGame() {
+    if (gameState === "paused") {
+        gameState = "playing";
+    }
+}
+
 function startNewGame() {
     score = 0;
     deliveriesCompleted = 0;
@@ -231,6 +251,7 @@ function completeDelivery() {
     if (!activePassenger || !activeDestination || !nearDestination) return;
 
     playDeliverySuccessSound();
+    spawnDeliveryBurst(activeDestination.x, activeDestination.y);
     activePassenger.state = "delivered";
     const timeBonus = Math.ceil(deliveryTimeLeft) * 5;
     const points = currentLevel === 4
@@ -266,6 +287,46 @@ function completeDelivery() {
             unlockedLevel = nextUnlock;
         }
         saveProgression();
+    }
+}
+
+function spawnDeliveryBurst(x, y) {
+    const colors = ["#00E676", "#FFD21F", "#FFFFFF"];
+    for (let i = 0; i < 18; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 45 + Math.random() * 105;
+        deliveryParticles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            life: 0.75 + Math.random() * 0.35,
+            maxLife: 1.1,
+            radius: 2 + Math.random() * 2,
+            color: colors[i % colors.length]
+        });
+    }
+}
+
+function updateDeliveryEffects(dt) {
+    for (const particle of deliveryParticles) {
+        particle.life -= dt;
+        particle.x += particle.vx * dt;
+        particle.y += particle.vy * dt;
+        particle.vy += 35 * dt;
+    }
+    deliveryParticles = deliveryParticles.filter((particle) => particle.life > 0);
+}
+
+function drawDeliveryEffects() {
+    for (const particle of deliveryParticles) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, particle.life / particle.maxLife);
+        ctx.fillStyle = particle.color;
+        ctx.beginPath();
+        ctx.arc(particle.x, particle.y, particle.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
     }
 }
 
@@ -560,7 +621,7 @@ function drawDestination() {
         ctx.translate(ax, ay);
         ctx.rotate(angle);
 
-        ctx.fillStyle = deliveryNotification.color || "#00E676";
+        ctx.fillStyle = "#00E676";
         ctx.beginPath();
         ctx.moveTo(10, 0);
         ctx.lineTo(-6, -6);
@@ -714,7 +775,6 @@ function updateTraffic(dt) {
                     if (activePassenger) {
                         deliveryTimeLeft = Math.max(0, deliveryTimeLeft - 3);
                     }
-                    playTrafficCollisionSound();
                 }
                 deliveryNotification = {
                     text: lvl === 4
@@ -761,6 +821,7 @@ function registerLevelFiveCollision() {
     if (activePassenger) {
         deliveryTimeLeft = Math.max(0, deliveryTimeLeft - 3);
     }
+    playTrafficCollisionSound();
     deliveryNotification = {
         text: "COLLISION! -25 PTS / -3s",
         color: "#FF5252",

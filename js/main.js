@@ -15,11 +15,15 @@ function gameLoop(timestamp) {
             updatePlayer(dt);
         }
     }
+    if (gameState !== "paused") {
+        updateDeliveryEffects(dt);
+    }
     updateEngineSound(gameState === "playing" ? player.speed : 0);
     drawPassengers();
     drawDestination();
     drawTraffic();
     drawTaxi();
+    drawDeliveryEffects();
     drawHUD();
     drawOverlayScreen();
 
