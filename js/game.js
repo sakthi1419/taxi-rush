@@ -83,10 +83,14 @@ let missionHadCollision = false;
 let deliveryNotification = null;
 let levelComplete = false;
 let hasDriven = false;
-let gameState = "playing"; // "playing", "level_complete", "game_over", "menu"
+let gameState = "menu"; // "playing", "level_complete", "game_over", "menu"
 let gameOverReason = "";
-let unlockedLevel = parseInt(localStorage.getItem("taxiRushUnlockedLevel") || "0", 10);
-let bestScore = parseInt(localStorage.getItem("taxiRushBestScore") || "0", 10);
+const storedUnlockedLevel = Number.parseInt(localStorage.getItem("taxiRushUnlockedLevel") || "0", 10);
+const storedBestScore = Number.parseInt(localStorage.getItem("taxiRushBestScore") || "0", 10);
+let unlockedLevel = Number.isFinite(storedUnlockedLevel)
+    ? Math.max(0, Math.min(LEVEL_LAYOUTS.length - 1, storedUnlockedLevel))
+    : 0;
+let bestScore = Number.isFinite(storedBestScore) ? Math.max(0, storedBestScore) : 0;
 const PICKUP_RADIUS = 55;
 const DROP_OFF_RADIUS = 55;
 const DELIVERY_TIME_LIMIT = 25;
@@ -164,12 +168,22 @@ function saveProgression() {
 }
 
 function startLevel(levelIndex = 0) {
-    currentLevel = levelIndex % LEVEL_LAYOUTS.length;
+    if (
+        !Number.isInteger(levelIndex) ||
+        levelIndex < 0 ||
+        levelIndex >= LEVEL_LAYOUTS.length ||
+        levelIndex > unlockedLevel
+    ) {
+        return false;
+    }
+
+    currentLevel = levelIndex;
     gameState = "playing";
     const start = LEVEL_START_POSITIONS[currentLevel];
     resetPlayer(start.x, start.y, start.angle);
     spawnPassengers(currentLevel);
     spawnTraffic(currentLevel);
+    return true;
 }
 
 function restartLevel() {
@@ -183,8 +197,7 @@ function continueToNextLevel() {
         gameState = "menu";
         return;
     }
-    const nextIdx = (currentLevel + 1) % LEVEL_LAYOUTS.length;
-    startLevel(nextIdx);
+    startLevel(currentLevel + 1);
 }
 
 function goToMainMenu() {
@@ -206,6 +219,7 @@ function completeDelivery() {
     score += points;
     deliveriesCompleted += 1;
     levelDeliveriesCompleted += 1;
+    saveProgression();
 
     deliveryNotification = {
         text: currentLevel === 4 && !missionHadCollision
@@ -471,7 +485,7 @@ function drawDestination() {
         ctx.globalAlpha = alpha;
         ctx.font = "bold 16px Arial";
         ctx.textAlign = "center";
-        ctx.fillStyle = deliveryNotification.color || "#00E676";
+        ctx.fillStyle = deliveryNotification ? deliveryNotification.color : "#00E676";
         ctx.strokeStyle = "#172033";
         ctx.lineWidth = 3;
         ctx.strokeText(deliveryNotification.text, deliveryNotification.x, deliveryNotification.y);

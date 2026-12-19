@@ -232,9 +232,8 @@ function drawOverlayScreen() {
         for (let i = 0; i < LEVEL_LAYOUTS.length; i++) {
             const locked = i > unlockedLevel;
             const btnY = panelY + 100 + i * 38;
-            const label = locked
-                ? `Level ${i + 1}: ${LEVEL_NAMES[i]} (LOCKED)`
-                : `Level ${i + 1}: ${LEVEL_NAMES[i]}`;
+            const status = locked ? "LOCKED" : "UNLOCKED";
+            const label = `Level ${i + 1}: ${LEVEL_NAMES[i]} (${status})`;
             drawButton(
                 panelX + 60,
                 btnY,
