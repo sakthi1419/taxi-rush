@@ -20,9 +20,9 @@ const LEVEL_PASSENGER_CONFIG = [
             { x: 260, y: 215, label: "Plaza" }
         ]
     },
-    // Level 3: Downtown Grid
+    // Level 3: Downtown Grid (City Rush)
     {
-        count: 4,
+        count: 5,
         spawnPoints: [
             { x: 90, y: 182, label: "Bakery" },
             { x: 400, y: 182, label: "Station" },
@@ -61,7 +61,7 @@ const HAIR_COLORS = ["#2C1B18", "#5D4037", "#D7A86E", "#1C1C1C"];
 const LEVEL_NAMES = [
     "Taxi Training",
     "Traffic Challenge",
-    "Downtown Grid",
+    "City Rush",
     "Harbor Loop",
     "Rush Hour Plaza"
 ];
@@ -235,7 +235,7 @@ function tryPickupPassenger() {
     activePassenger = nearbyPassenger;
     nearbyPassenger = null;
     const lvl = typeof currentLevel !== "undefined" ? currentLevel : 0;
-    deliveryTimeLeft = lvl === 0 ? TRAINING_TIME_LIMIT : (lvl === 1 ? 22 : DELIVERY_TIME_LIMIT);
+    deliveryTimeLeft = lvl === 0 ? TRAINING_TIME_LIMIT : (lvl === 1 ? 22 : (lvl === 2 ? 20 : DELIVERY_TIME_LIMIT));
     assignDestination(lvl);
 }
 
@@ -521,8 +521,17 @@ const LEVEL_TRAFFIC_CONFIG = [
         { x: 600, y: 385, vx: -105, vy: 0, angle: -Math.PI / 2, type: "van", color: "#FB8C00" },
         { x: 375, y: 80, vx: 0, vy: 115, angle: Math.PI, type: "car", color: "#8E24AA" }
     ],
-    // Level 3-5 placeholders (can be expanded)
-    [],
+    // Level 3: City Rush (Faster & denser traffic)
+    [
+        { x: 80, y: 222, vx: 155, vy: 0, angle: Math.PI / 2, type: "car", color: "#E53935" },
+        { x: 460, y: 222, vx: 155, vy: 0, angle: Math.PI / 2, type: "van", color: "#1E88E5" },
+        { x: 720, y: 278, vx: -165, vy: 0, angle: -Math.PI / 2, type: "car", color: "#43A047" },
+        { x: 300, y: 278, vx: -165, vy: 0, angle: -Math.PI / 2, type: "van", color: "#FB8C00" },
+        { x: 210, y: 70, vx: 0, vy: 150, angle: Math.PI, type: "car", color: "#8E24AA" },
+        { x: 545, y: 420, vx: 0, vy: -155, angle: 0, type: "van", color: "#00ACC1" },
+        { x: 590, y: 120, vx: 0, vy: 145, angle: Math.PI, type: "car", color: "#F4511E" }
+    ],
+    // Level 4-5 placeholders
     [],
     []
 ];
