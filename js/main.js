@@ -12,12 +12,15 @@ function gameLoop(timestamp) {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
     drawCity(currentLevel);
-    updatePassengers(dt);
+    if (gameState === "playing") {
+        updatePassengers(dt);
+        updatePlayer(dt);
+    }
     drawPassengers();
     drawDestination();
-    updatePlayer(dt);
     drawTaxi();
     drawHUD();
+    drawOverlayScreen();
 
     requestAnimationFrame(gameLoop);
 }

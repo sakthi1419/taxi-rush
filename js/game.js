@@ -79,6 +79,9 @@ let deliveryTimeLeft = 0;
 let deliveryNotification = null;
 let levelComplete = false;
 let hasDriven = false;
+let gameState = "playing"; // "playing", "level_complete", "game_over", "menu"
+let unlockedLevel = parseInt(localStorage.getItem("taxiRushUnlockedLevel") || "0", 10);
+let bestScore = parseInt(localStorage.getItem("taxiRushBestScore") || "0", 10);
 const PICKUP_RADIUS = 55;
 const DROP_OFF_RADIUS = 55;
 const DELIVERY_TIME_LIMIT = 25;
@@ -135,11 +138,47 @@ window.addEventListener("keydown", (e) => {
     }
 });
 
-function nextLevel() {
-    if (typeof currentLevel === "undefined") return;
-    currentLevel = (currentLevel + 1) % LEVEL_LAYOUTS.length;
-    resetPlayer(400, 250, 0);
+const LEVEL_START_POSITIONS = [
+    { x: 400, y: 250, angle: 0 },
+    { x: 400, y: 158, angle: Math.PI / 2 },
+    { x: 232, y: 250, angle: 0 },
+    { x: 400, y: 122, angle: Math.PI / 2 },
+    { x: 218, y: 145, angle: 0 }
+];
+
+function saveProgression() {
+    if (score > bestScore) {
+        bestScore = score;
+        localStorage.setItem("taxiRushBestScore", String(bestScore));
+    }
+    localStorage.setItem("taxiRushUnlockedLevel", String(unlockedLevel));
+}
+
+function startLevel(levelIndex = 0) {
+    currentLevel = levelIndex % LEVEL_LAYOUTS.length;
+    gameState = "playing";
+    const start = LEVEL_START_POSITIONS[currentLevel];
+    resetPlayer(start.x, start.y, start.angle);
     spawnPassengers(currentLevel);
+}
+
+function restartLevel() {
+    score = 0;
+    deliveriesCompleted = 0;
+    startLevel(currentLevel);
+}
+
+function continueToNextLevel() {
+    const nextIdx = (currentLevel + 1) % LEVEL_LAYOUTS.length;
+    startLevel(nextIdx);
+}
+
+function goToMainMenu() {
+    gameState = "menu";
+}
+
+function nextLevel() {
+    continueToNextLevel();
 }
 
 function completeDelivery() {
@@ -168,6 +207,12 @@ function completeDelivery() {
 
     if (levelDeliveriesCompleted >= levelTargetDeliveries) {
         levelComplete = true;
+        gameState = "level_complete";
+        const nextUnlock = Math.min(LEVEL_LAYOUTS.length - 1, currentLevel + 1);
+        if (nextUnlock > unlockedLevel) {
+            unlockedLevel = nextUnlock;
+        }
+        saveProgression();
     }
 }
 
@@ -271,6 +316,8 @@ function updatePassengers(dt) {
             activePassenger = null;
             activeDestination = null;
             nearDestination = false;
+            gameState = "game_over";
+            saveProgression();
             return;
         }
 

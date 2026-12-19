@@ -84,3 +84,135 @@ function drawTutorialBanner() {
     ctx.fillText(stepText, canvas.width / 2, canvas.height - 21);
     ctx.restore();
 }
+
+let uiButtons = [];
+
+canvas.addEventListener("click", (e) => {
+    if (gameState === "playing") return;
+
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    const mx = (e.clientX - rect.left) * scaleX;
+    const my = (e.clientY - rect.top) * scaleY;
+
+    for (const btn of uiButtons) {
+        if (
+            !btn.disabled &&
+            mx >= btn.x &&
+            mx <= btn.x + btn.width &&
+            my >= btn.y &&
+            my <= btn.y + btn.height
+        ) {
+            btn.onClick();
+            break;
+        }
+    }
+});
+
+function drawButton(x, y, width, height, label, bgColor, textColor, onClick, disabled = false) {
+    uiButtons.push({ x, y, width, height, onClick, disabled });
+
+    ctx.save();
+    ctx.fillStyle = disabled ? "#3A3E45" : bgColor;
+    ctx.fillRect(x, y, width, height);
+    ctx.strokeStyle = disabled ? "#666666" : "#FFFFFF";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x, y, width, height);
+
+    ctx.fillStyle = disabled ? "#888888" : textColor;
+    ctx.font = "bold 14px Arial";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(label, x + width / 2, y + height / 2);
+    ctx.restore();
+}
+
+function drawOverlayScreen() {
+    uiButtons = [];
+    if (gameState === "playing") return;
+
+    ctx.save();
+    ctx.fillStyle = "rgba(15, 22, 36, 0.85)";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    const panelW = 460;
+    const panelH = 310;
+    const panelX = (canvas.width - panelW) / 2;
+    const panelY = (canvas.height - panelH) / 2;
+
+    ctx.fillStyle = "#172033";
+    ctx.fillRect(panelX, panelY, panelW, panelH);
+    ctx.strokeStyle = gameState === "game_over" ? "#FF5252" : "#FFD21F";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(panelX, panelY, panelW, panelH);
+
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+
+    if (gameState === "level_complete") {
+        ctx.fillStyle = "#00E676";
+        ctx.font = "bold 26px Arial";
+        ctx.fillText(`LEVEL ${currentLevel + 1} COMPLETE!`, canvas.width / 2, panelY + 45);
+
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = "16px Arial";
+        ctx.fillText(`Final Score: ${score}   |   Best Score: ${bestScore}`, canvas.width / 2, panelY + 100);
+        ctx.fillText(`Completed Deliveries: ${deliveriesCompleted}`, canvas.width / 2, panelY + 132);
+        ctx.fillText(
+            `Mission: ${levelDeliveriesCompleted}/${levelTargetDeliveries} Passengers Served`,
+            canvas.width / 2,
+            panelY + 164
+        );
+
+        drawButton(panelX + 30, panelY + 225, 125, 42, "CONTINUE", "#00E676", "#172033", continueToNextLevel);
+        drawButton(panelX + 168, panelY + 225, 125, 42, "RESTART", "#FFD21F", "#172033", restartLevel);
+        drawButton(panelX + 306, panelY + 225, 125, 42, "MAIN MENU", "#4FC3F7", "#172033", goToMainMenu);
+    } else if (gameState === "game_over") {
+        ctx.fillStyle = "#FF5252";
+        ctx.font = "bold 26px Arial";
+        ctx.fillText("GAME OVER - TIME EXPIRED!", canvas.width / 2, panelY + 45);
+
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = "16px Arial";
+        ctx.fillText(`Final Score: ${score}   |   Best Score: ${bestScore}`, canvas.width / 2, panelY + 100);
+        ctx.fillText(`Completed Deliveries: ${deliveriesCompleted}`, canvas.width / 2, panelY + 132);
+        ctx.fillText(
+            `Mission: ${levelDeliveriesCompleted}/${levelTargetDeliveries} Passengers Served`,
+            canvas.width / 2,
+            panelY + 164
+        );
+
+        drawButton(panelX + 85, panelY + 225, 135, 42, "RESTART", "#FFD21F", "#172033", restartLevel);
+        drawButton(panelX + 240, panelY + 225, 135, 42, "MAIN MENU", "#4FC3F7", "#172033", goToMainMenu);
+    } else if (gameState === "menu") {
+        ctx.fillStyle = "#FFD21F";
+        ctx.font = "bold 28px Arial";
+        ctx.fillText("TAXI RUSH", canvas.width / 2, panelY + 40);
+
+        ctx.fillStyle = "#DDD";
+        ctx.font = "14px Arial";
+        ctx.fillText(`Select a Level (Best Score: ${bestScore})`, canvas.width / 2, panelY + 75);
+
+        for (let i = 0; i < LEVEL_LAYOUTS.length; i++) {
+            const locked = i > unlockedLevel;
+            const btnY = panelY + 100 + i * 38;
+            const label = locked
+                ? `Level ${i + 1}: ${LEVEL_NAMES[i]} (LOCKED)`
+                : `Level ${i + 1}: ${LEVEL_NAMES[i]}`;
+            drawButton(
+                panelX + 60,
+                btnY,
+                panelW - 120,
+                30,
+                label,
+                "#FFD21F",
+                "#172033",
+                () => startLevel(i),
+                locked
+            );
+        }
+    }
+
+    ctx.restore();
+}
