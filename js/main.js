@@ -14,10 +14,12 @@ function gameLoop(timestamp) {
     drawCity(currentLevel);
     if (gameState === "playing") {
         updatePassengers(dt);
+        updateTraffic(dt);
         updatePlayer(dt);
     }
     drawPassengers();
     drawDestination();
+    drawTraffic();
     drawTaxi();
     drawHUD();
     drawOverlayScreen();
@@ -28,6 +30,7 @@ function gameLoop(timestamp) {
 function initGame() {
     resetPlayer(400, 250, 0);
     spawnPassengers(currentLevel);
+    spawnTraffic(currentLevel);
     console.log("Taxi Rush initialized!");
     requestAnimationFrame(gameLoop);
 }

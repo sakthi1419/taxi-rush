@@ -9,14 +9,15 @@ const LEVEL_PASSENGER_CONFIG = [
             { x: 640, y: 325, label: "Bank" }
         ]
     },
-    // Level 2: Twin Avenues
+    // Level 2: Twin Avenues (Traffic Challenge)
     {
-        count: 3,
+        count: 4,
         spawnPoints: [
             { x: 110, y: 98, label: "Diner" },
             { x: 650, y: 98, label: "Mall" },
             { x: 110, y: 302, label: "Park" },
-            { x: 650, y: 418, label: "Cinema" }
+            { x: 650, y: 418, label: "Cinema" },
+            { x: 260, y: 215, label: "Plaza" }
         ]
     },
     // Level 3: Downtown Grid
@@ -59,7 +60,7 @@ const HAIR_COLORS = ["#2C1B18", "#5D4037", "#D7A86E", "#1C1C1C"];
 
 const LEVEL_NAMES = [
     "Taxi Training",
-    "Twin Avenues",
+    "Traffic Challenge",
     "Downtown Grid",
     "Harbor Loop",
     "Rush Hour Plaza"
@@ -160,6 +161,7 @@ function startLevel(levelIndex = 0) {
     const start = LEVEL_START_POSITIONS[currentLevel];
     resetPlayer(start.x, start.y, start.angle);
     spawnPassengers(currentLevel);
+    spawnTraffic(currentLevel);
 }
 
 function restartLevel() {
@@ -233,7 +235,7 @@ function tryPickupPassenger() {
     activePassenger = nearbyPassenger;
     nearbyPassenger = null;
     const lvl = typeof currentLevel !== "undefined" ? currentLevel : 0;
-    deliveryTimeLeft = lvl === 0 ? TRAINING_TIME_LIMIT : DELIVERY_TIME_LIMIT;
+    deliveryTimeLeft = lvl === 0 ? TRAINING_TIME_LIMIT : (lvl === 1 ? 22 : DELIVERY_TIME_LIMIT);
     assignDestination(lvl);
 }
 
@@ -505,5 +507,121 @@ function drawDestination() {
 
     if (nearDestination) {
         drawPickupPrompt(x, y - 58, "Press E to Drop Off", "#00E676");
+    }
+}
+
+const LEVEL_TRAFFIC_CONFIG = [
+    // Level 1: No traffic (Training)
+    [],
+    // Level 2: Moderate traffic (Cars & Vans)
+    [
+        { x: 100, y: 135, vx: 110, vy: 0, angle: Math.PI / 2, type: "car", color: "#E53935" },
+        { x: 700, y: 180, vx: -130, vy: 0, angle: -Math.PI / 2, type: "van", color: "#1E88E5" },
+        { x: 200, y: 340, vx: 120, vy: 0, angle: Math.PI / 2, type: "car", color: "#43A047" },
+        { x: 600, y: 385, vx: -105, vy: 0, angle: -Math.PI / 2, type: "van", color: "#FB8C00" },
+        { x: 375, y: 80, vx: 0, vy: 115, angle: Math.PI, type: "car", color: "#8E24AA" }
+    ],
+    // Level 3-5 placeholders (can be expanded)
+    [],
+    [],
+    []
+];
+
+let trafficVehicles = [];
+let trafficHitCooldown = 0;
+
+function spawnTraffic(levelIndex = 0) {
+    trafficVehicles = [];
+    trafficHitCooldown = 0;
+    const config = LEVEL_TRAFFIC_CONFIG[levelIndex % LEVEL_TRAFFIC_CONFIG.length] || [];
+    for (const v of config) {
+        const isVan = v.type === "van";
+        trafficVehicles.push({
+            x: v.x,
+            y: v.y,
+            width: isVan ? 44 : 38,
+            height: isVan ? 68 : 56,
+            vx: v.vx,
+            vy: v.vy,
+            angle: v.angle,
+            type: v.type,
+            color: v.color
+        });
+    }
+}
+
+function updateTraffic(dt) {
+    if (trafficHitCooldown > 0) {
+        trafficHitCooldown -= dt;
+    }
+
+    for (const v of trafficVehicles) {
+        v.x += v.vx * dt;
+        v.y += v.vy * dt;
+
+        // Wrap around screen edges
+        if (v.vx > 0 && v.x > canvas.width + 50) v.x = -50;
+        if (v.vx < 0 && v.x < -50) v.x = canvas.width + 50;
+        if (v.vy > 0 && v.y > canvas.height + 50) v.y = -50;
+        if (v.vy < 0 && v.y < -50) v.y = canvas.height + 50;
+
+        // Check collision with player taxi
+        if (checkEntityCollision(player, v)) {
+            const dx = player.x - v.x;
+            const dy = player.y - v.y;
+            const dist = Math.hypot(dx, dy) || 1;
+            player.x += (dx / dist) * 10;
+            player.y += (dy / dist) * 10;
+            player.speed = -player.speed * 0.4;
+            checkPlayerBounds();
+
+            if (trafficHitCooldown <= 0) {
+                trafficHitCooldown = 1.0;
+                deliveryNotification = {
+                    text: "TRAFFIC HIT!",
+                    color: "#FF9800",
+                    timer: 1.0,
+                    maxTimer: 1.0,
+                    x: player.x,
+                    y: player.y - 30
+                };
+            }
+        }
+    }
+}
+
+function drawTraffic() {
+    for (const v of trafficVehicles) {
+        ctx.save();
+        ctx.translate(v.x, v.y);
+        ctx.rotate(v.angle);
+
+        const hw = v.width / 2;
+        const hh = v.height / 2;
+
+        // Wheels
+        ctx.fillStyle = "#171717";
+        ctx.fillRect(-hw - 3, -hh + 8, 5, 14);
+        ctx.fillRect(hw - 2, -hh + 8, 5, 14);
+        ctx.fillRect(-hw - 3, hh - 22, 5, 14);
+        ctx.fillRect(hw - 2, hh - 22, 5, 14);
+
+        // Vehicle body
+        ctx.fillStyle = v.color;
+        ctx.fillRect(-hw + 2, -hh + 2, v.width - 4, v.height - 4);
+        ctx.strokeStyle = "#222222";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(-hw + 2, -hh + 2, v.width - 4, v.height - 4);
+
+        // Windshield
+        ctx.fillStyle = "#B3E5FC";
+        ctx.fillRect(-hw + 6, -hh + 10, v.width - 12, v.type === "van" ? 12 : 14);
+
+        // Headlights
+        ctx.fillStyle = "#FFF6A0";
+        ctx.fillRect(-hw + 5, -hh + 1, 6, 3);
+        ctx.fillRect(hw - 11, -hh + 1, 6, 3);
+
+        ctx.restore();
     }
 }
