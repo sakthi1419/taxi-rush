@@ -65,9 +65,13 @@ let activeDestination = null;
 let nearDestination = false;
 let score = 0;
 let deliveriesCompleted = 0;
+let levelDeliveriesCompleted = 0;
+let levelTargetDeliveries = 3;
+let deliveryTimeLeft = 0;
 let deliveryNotification = null;
 const PICKUP_RADIUS = 55;
 const DROP_OFF_RADIUS = 55;
+const DELIVERY_TIME_LIMIT = 25;
 
 const LEVEL_DESTINATION_CONFIG = [
     // Level 1: Classic Crossroads
@@ -121,11 +125,15 @@ function completeDelivery() {
     if (!activePassenger || !activeDestination || !nearDestination) return;
 
     activePassenger.state = "delivered";
-    score += 100;
+    const timeBonus = Math.ceil(deliveryTimeLeft) * 5;
+    const points = 100 + timeBonus;
+    score += points;
     deliveriesCompleted += 1;
+    levelDeliveriesCompleted += 1;
 
     deliveryNotification = {
-        text: "+100 DELIVERED!",
+        text: `+${points} DELIVERED!`,
+        color: "#00E676",
         timer: 1.8,
         maxTimer: 1.8,
         x: activeDestination.x,
@@ -135,6 +143,7 @@ function completeDelivery() {
     activePassenger = null;
     activeDestination = null;
     nearDestination = false;
+    deliveryTimeLeft = 0;
 }
 
 function assignDestination(levelIndex = 0) {
@@ -153,6 +162,7 @@ function tryPickupPassenger() {
     nearbyPassenger.state = "picked_up";
     activePassenger = nearbyPassenger;
     nearbyPassenger = null;
+    deliveryTimeLeft = DELIVERY_TIME_LIMIT;
     assignDestination(typeof currentLevel !== "undefined" ? currentLevel : 0);
 }
 
@@ -171,7 +181,11 @@ function spawnPassengers(levelIndex = 0) {
     activePassenger = null;
     nearbyPassenger = null;
     activeDestination = null;
+    nearDestination = false;
+    deliveryTimeLeft = 0;
+    levelDeliveriesCompleted = 0;
     const config = LEVEL_PASSENGER_CONFIG[levelIndex % LEVEL_PASSENGER_CONFIG.length];
+    levelTargetDeliveries = config.count;
     const obstacles = getLevelObstacles(levelIndex);
 
     // Filter out any point that would overlap an obstacle
@@ -215,6 +229,23 @@ function updatePassengers(dt) {
     nearDestination = false;
 
     if (activePassenger !== null && activeDestination !== null) {
+        deliveryTimeLeft = Math.max(0, deliveryTimeLeft - dt);
+        if (deliveryTimeLeft <= 0) {
+            deliveryNotification = {
+                text: "TIME UP! FARE MISSED",
+                color: "#FF5252",
+                timer: 2.0,
+                maxTimer: 2.0,
+                x: player.x,
+                y: player.y - 30
+            };
+            activePassenger.state = "missed";
+            activePassenger = null;
+            activeDestination = null;
+            nearDestination = false;
+            return;
+        }
+
         const distToDest = Math.hypot(player.x - activeDestination.x, player.y - activeDestination.y);
         nearDestination = distToDest <= DROP_OFF_RADIUS;
         return;
@@ -331,7 +362,7 @@ function drawDestination() {
         ctx.globalAlpha = alpha;
         ctx.font = "bold 16px Arial";
         ctx.textAlign = "center";
-        ctx.fillStyle = "#00E676";
+        ctx.fillStyle = deliveryNotification.color || "#00E676";
         ctx.strokeStyle = "#172033";
         ctx.lineWidth = 3;
         ctx.strokeText(deliveryNotification.text, deliveryNotification.x, deliveryNotification.y);
@@ -385,7 +416,7 @@ function drawDestination() {
         ctx.translate(ax, ay);
         ctx.rotate(angle);
 
-        ctx.fillStyle = "#00E676";
+        ctx.fillStyle = deliveryNotification.color || "#00E676";
         ctx.beginPath();
         ctx.moveTo(10, 0);
         ctx.lineTo(-6, -6);
