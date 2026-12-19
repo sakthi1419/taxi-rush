@@ -42,16 +42,16 @@ const LEVEL_PASSENGER_CONFIG = [
             { x: 400, y: 180, label: "Rest Stop" }
         ]
     },
-    // Level 5: Rush Hour Plaza
+    // Level 5: Ultimate Taxi Rush
     {
-        count: 5,
+        count: 6,
         spawnPoints: [
-            { x: 85, y: 88, label: "Tower" },
-            { x: 400, y: 88, label: "Plaza" },
-            { x: 715, y: 88, label: "Hotel" },
-            { x: 85, y: 408, label: "Mall" },
-            { x: 400, y: 408, label: "Arena" },
-            { x: 715, y: 408, label: "Airport" }
+            { x: 90, y: 145, label: "Tower" },
+            { x: 400, y: 145, label: "Plaza" },
+            { x: 710, y: 145, label: "Hotel" },
+            { x: 90, y: 355, label: "Mall" },
+            { x: 400, y: 355, label: "Arena" },
+            { x: 710, y: 355, label: "Airport" }
         ]
     }
 ];
@@ -64,7 +64,7 @@ const LEVEL_NAMES = [
     "Traffic Challenge",
     "City Rush",
     "Highway Rush",
-    "Rush Hour Plaza"
+    "Ultimate Taxi Rush"
 ];
 
 let passengers = [];
@@ -78,16 +78,21 @@ let deliveriesCompleted = 0;
 let levelDeliveriesCompleted = 0;
 let levelTargetDeliveries = 3;
 let deliveryTimeLeft = 0;
+let levelTimeLeft = 0;
+let missionHadCollision = false;
 let deliveryNotification = null;
 let levelComplete = false;
 let hasDriven = false;
 let gameState = "playing"; // "playing", "level_complete", "game_over", "menu"
+let gameOverReason = "";
 let unlockedLevel = parseInt(localStorage.getItem("taxiRushUnlockedLevel") || "0", 10);
 let bestScore = parseInt(localStorage.getItem("taxiRushBestScore") || "0", 10);
 const PICKUP_RADIUS = 55;
 const DROP_OFF_RADIUS = 55;
 const DELIVERY_TIME_LIMIT = 25;
 const TRAINING_TIME_LIMIT = 35;
+const LEVEL_FIVE_TOTAL_TIME = 180;
+const LEVEL_FIVE_DELIVERY_DEADLINES = [24, 22, 20, 18, 16, 14];
 
 const LEVEL_DESTINATION_CONFIG = [
     // Level 1: Classic Crossroads
@@ -118,12 +123,14 @@ const LEVEL_DESTINATION_CONFIG = [
         { x: 130, y: 377, label: "Harbor" },
         { x: 670, y: 377, label: "Plaza" }
     ],
-    // Level 5: Rush Hour Plaza
+    // Level 5: Ultimate Taxi Rush
     [
-        { x: 85, y: 145, label: "Tower" },
-        { x: 715, y: 145, label: "Hotel" },
-        { x: 85, y: 355, label: "Mall" },
-        { x: 715, y: 355, label: "Airport" }
+        { x: 90, y: 120, label: "Tower" },
+        { x: 400, y: 170, label: "Plaza" },
+        { x: 710, y: 120, label: "Hotel" },
+        { x: 90, y: 380, label: "Mall" },
+        { x: 400, y: 330, label: "Arena" },
+        { x: 710, y: 380, label: "Airport" }
     ]
 ];
 
@@ -172,6 +179,10 @@ function restartLevel() {
 }
 
 function continueToNextLevel() {
+    if (currentLevel >= LEVEL_LAYOUTS.length - 1) {
+        gameState = "menu";
+        return;
+    }
     const nextIdx = (currentLevel + 1) % LEVEL_LAYOUTS.length;
     startLevel(nextIdx);
 }
@@ -189,13 +200,17 @@ function completeDelivery() {
 
     activePassenger.state = "delivered";
     const timeBonus = Math.ceil(deliveryTimeLeft) * 5;
-    const points = 100 + timeBonus;
+    const points = currentLevel === 4
+        ? 150 + Math.ceil(deliveryTimeLeft) * 10 + (missionHadCollision ? 0 : 75)
+        : 100 + timeBonus;
     score += points;
     deliveriesCompleted += 1;
     levelDeliveriesCompleted += 1;
 
     deliveryNotification = {
-        text: `+${points} DELIVERED!`,
+        text: currentLevel === 4 && !missionHadCollision
+            ? `+${points} CLEAN & FAST!`
+            : `+${points} DELIVERED!`,
         color: "#00E676",
         timer: 1.8,
         maxTimer: 1.8,
@@ -207,6 +222,7 @@ function completeDelivery() {
     activeDestination = null;
     nearDestination = false;
     deliveryTimeLeft = 0;
+    missionHadCollision = false;
 
     if (levelDeliveriesCompleted >= levelTargetDeliveries) {
         levelComplete = true;
@@ -236,7 +252,12 @@ function tryPickupPassenger() {
     activePassenger = nearbyPassenger;
     nearbyPassenger = null;
     const lvl = typeof currentLevel !== "undefined" ? currentLevel : 0;
-    deliveryTimeLeft = lvl === 0 ? TRAINING_TIME_LIMIT : (lvl === 1 ? 22 : (lvl === 2 ? 20 : (lvl === 3 ? 18 : DELIVERY_TIME_LIMIT)));
+    deliveryTimeLeft = lvl === 0
+        ? TRAINING_TIME_LIMIT
+        : (lvl === 4
+            ? LEVEL_FIVE_DELIVERY_DEADLINES[levelDeliveriesCompleted]
+            : (lvl === 1 ? 22 : (lvl === 2 ? 20 : (lvl === 3 ? 18 : DELIVERY_TIME_LIMIT))));
+    missionHadCollision = false;
     assignDestination(lvl);
 }
 
@@ -259,6 +280,9 @@ function spawnPassengers(levelIndex = 0) {
     deliveryTimeLeft = 0;
     levelDeliveriesCompleted = 0;
     levelComplete = false;
+    missionHadCollision = false;
+    gameOverReason = "";
+    levelTimeLeft = levelIndex === 4 ? LEVEL_FIVE_TOTAL_TIME : 0;
     const config = LEVEL_PASSENGER_CONFIG[levelIndex % LEVEL_PASSENGER_CONFIG.length];
     levelTargetDeliveries = config.count;
     const obstacles = getLevelObstacles(levelIndex);
@@ -293,6 +317,16 @@ function updatePassengers(dt) {
     passengerAnimTime += dt;
     if (player.moving) hasDriven = true;
 
+    if (currentLevel === 4) {
+        levelTimeLeft = Math.max(0, levelTimeLeft - dt);
+        if (levelTimeLeft <= 0) {
+            gameOverReason = "OVERALL RUSH TIMER EXPIRED";
+            gameState = "game_over";
+            saveProgression();
+            return;
+        }
+    }
+
     if (deliveryNotification) {
         deliveryNotification.timer -= dt;
         deliveryNotification.y -= 18 * dt;
@@ -319,6 +353,7 @@ function updatePassengers(dt) {
             activePassenger = null;
             activeDestination = null;
             nearDestination = false;
+            gameOverReason = "DELIVERY DEADLINE MISSED";
             gameState = "game_over";
             saveProgression();
             return;
@@ -427,10 +462,6 @@ function drawPickupPrompt(x, y, text = "Press E to Pick Up", accentColor = "#FFD
     ctx.textBaseline = "middle";
     ctx.fillText(text, clampedX, clampedY);
     ctx.restore();
-
-    if (nearDestination) {
-        drawPickupPrompt(x, y - 58, "Press E to Drop Off", "#00E676");
-    }
 }
 
 function drawDestination() {
@@ -542,18 +573,34 @@ const LEVEL_TRAFFIC_CONFIG = [
         { x: 115, y: 180, vx: 0, vy: 185, angle: Math.PI, type: "car", color: "#00ACC1" },
         { x: 655, y: 320, vx: 0, vy: -185, angle: 0, type: "van", color: "#F4511E" }
     ],
-    // Level 5 placeholder
-    []
+    // Level 5: dense, multi-lane rush-hour traffic
+    [
+        { x: 70, y: 122, vx: 175, vy: 0, angle: Math.PI / 2, type: "car", color: "#E53935" },
+        { x: 390, y: 122, vx: 190, vy: 0, angle: Math.PI / 2, type: "van", color: "#1E88E5" },
+        { x: 735, y: 165, vx: -185, vy: 0, angle: -Math.PI / 2, type: "car", color: "#43A047" },
+        { x: 440, y: 165, vx: -170, vy: 0, angle: -Math.PI / 2, type: "car", color: "#FB8C00" },
+        { x: 50, y: 332, vx: 190, vy: 0, angle: Math.PI / 2, type: "van", color: "#8E24AA" },
+        { x: 455, y: 332, vx: 175, vy: 0, angle: Math.PI / 2, type: "car", color: "#00ACC1" },
+        { x: 750, y: 378, vx: -195, vy: 0, angle: -Math.PI / 2, type: "car", color: "#F4511E" },
+        { x: 345, y: 378, vx: -180, vy: 0, angle: -Math.PI / 2, type: "van", color: "#5C6BC0" },
+        { x: 195, y: 35, vx: 0, vy: 170, angle: Math.PI, type: "car", color: "#EC407A" },
+        { x: 235, y: 455, vx: 0, vy: -180, angle: 0, type: "van", color: "#7CB342" },
+        { x: 560, y: 35, vx: 0, vy: 185, angle: Math.PI, type: "van", color: "#FFB300" },
+        { x: 600, y: 455, vx: 0, vy: -175, angle: 0, type: "car", color: "#26A69A" }
+    ]
 ];
 
 let trafficVehicles = [];
 let trafficHitCooldown = 0;
+let trafficTime = 0;
 
 function spawnTraffic(levelIndex = 0) {
     trafficVehicles = [];
     trafficHitCooldown = 0;
+    trafficTime = 0;
     const config = LEVEL_TRAFFIC_CONFIG[levelIndex % LEVEL_TRAFFIC_CONFIG.length] || [];
-    for (const v of config) {
+    for (let i = 0; i < config.length; i++) {
+        const v = config[i];
         const isVan = v.type === "van";
         trafficVehicles.push({
             x: v.x,
@@ -562,6 +609,9 @@ function spawnTraffic(levelIndex = 0) {
             height: isVan ? 68 : 56,
             vx: v.vx,
             vy: v.vy,
+            baseVx: v.vx,
+            baseVy: v.vy,
+            phase: i * 0.9,
             angle: v.angle,
             type: v.type,
             color: v.color
@@ -570,6 +620,7 @@ function spawnTraffic(levelIndex = 0) {
 }
 
 function updateTraffic(dt) {
+    trafficTime += dt;
     if (trafficHitCooldown > 0) {
         trafficHitCooldown -= dt;
     }
@@ -585,10 +636,18 @@ function updateTraffic(dt) {
             player.y += (dy / dist) * 8;
             player.speed = -player.speed * 0.3;
             checkPlayerBounds();
+            if (lvl === 4) {
+                registerLevelFiveCollision();
+            }
         }
     }
 
     for (const v of trafficVehicles) {
+        const speedFactor = lvl === 4
+            ? 0.78 + 0.22 * Math.sin(trafficTime * 1.7 + v.phase)
+            : 1;
+        v.vx = v.baseVx * speedFactor;
+        v.vy = v.baseVy * speedFactor;
         v.x += v.vx * dt;
         v.y += v.vy * dt;
 
@@ -608,9 +667,12 @@ function updateTraffic(dt) {
             player.speed = -player.speed * 0.4;
             checkPlayerBounds();
 
+            if (lvl === 4 && activePassenger) {
+                missionHadCollision = true;
+            }
             if (trafficHitCooldown <= 0) {
                 trafficHitCooldown = 1.0;
-                const isHighway = typeof currentLevel !== "undefined" && currentLevel >= 3;
+                const isHighway = lvl >= 3;
                 if (isHighway) {
                     score = Math.max(0, score - 25);
                     if (activePassenger) {
@@ -618,7 +680,9 @@ function updateTraffic(dt) {
                     }
                 }
                 deliveryNotification = {
-                    text: isHighway ? "-25 PTS / -3s! TRAFFIC HIT!" : "TRAFFIC HIT!",
+                    text: lvl === 4
+                        ? "COLLISION! -25 PTS / -3s"
+                        : (isHighway ? "-25 PTS / -3s! TRAFFIC HIT!" : "TRAFFIC HIT!"),
                     color: "#FF5252",
                     timer: 1.0,
                     maxTimer: 1.0,
@@ -639,8 +703,36 @@ const LEVEL_HAZARDS_CONFIG = [
         { x: 130, y: 250, width: 14, height: 36 },
         { x: 670, y: 250, width: 14, height: 36 }
     ],
-    []
+    // Level 5: movable road barriers at the outer lanes
+    [
+        { x: 315, y: 122, width: 34, height: 14 },
+        { x: 485, y: 378, width: 34, height: 14 },
+        { x: 195, y: 265, width: 14, height: 34 },
+        { x: 600, y: 245, width: 14, height: 34 }
+    ]
 ];
+
+function registerLevelFiveCollision() {
+    if (currentLevel !== 4) return;
+    if (activePassenger) {
+        missionHadCollision = true;
+    }
+    if (trafficHitCooldown > 0) return;
+
+    trafficHitCooldown = 1;
+    score = Math.max(0, score - 25);
+    if (activePassenger) {
+        deliveryTimeLeft = Math.max(0, deliveryTimeLeft - 3);
+    }
+    deliveryNotification = {
+        text: "COLLISION! -25 PTS / -3s",
+        color: "#FF5252",
+        timer: 1.0,
+        maxTimer: 1.0,
+        x: player.x,
+        y: player.y - 30
+    };
+}
 
 function drawTraffic() {
     const lvl = typeof currentLevel !== "undefined" ? currentLevel : 0;
@@ -653,14 +745,21 @@ function drawTraffic() {
         ctx.strokeStyle = `rgba(255, 82, 82, ${pulse})`;
         ctx.lineWidth = 3;
         ctx.setLineDash([12, 10]);
-        ctx.strokeRect(84, 79, 632, 87);
-        ctx.strokeRect(84, 334, 632, 87);
+        if (lvl === 4) {
+            ctx.strokeRect(0, 100, 800, 90);
+            ctx.strokeRect(0, 310, 800, 90);
+            ctx.strokeRect(170, 0, 95, 500);
+            ctx.strokeRect(535, 0, 95, 500);
+        } else {
+            ctx.strokeRect(84, 79, 632, 87);
+            ctx.strokeRect(84, 334, 632, 87);
+        }
         ctx.setLineDash([]);
 
         ctx.fillStyle = "rgba(255, 82, 82, 0.85)";
         ctx.font = "bold 10px Arial";
         ctx.textAlign = "center";
-        ctx.fillText("⚠ HIGH-SPEED TRAFFIC ZONE", 400, 68);
+        ctx.fillText(lvl === 4 ? "⚠ ULTIMATE RUSH: WATCH ALL LANES" : "⚠ HIGH-SPEED TRAFFIC ZONE", 400, 68);
         ctx.restore();
     }
 
@@ -674,20 +773,6 @@ function drawTraffic() {
         ctx.strokeRect(h.x - h.width / 2, h.y - h.height / 2, h.width, h.height);
         ctx.restore();
     }
-    const lvl = typeof currentLevel !== "undefined" ? currentLevel : 0;
-    const hazards = LEVEL_HAZARDS_CONFIG[lvl % LEVEL_HAZARDS_CONFIG.length] || [];
-    for (const h of hazards) {
-        if (checkEntityCollision(player, h)) {
-            const dx = player.x - h.x;
-            const dy = player.y - h.y;
-            const dist = Math.hypot(dx, dy) || 1;
-            player.x += (dx / dist) * 8;
-            player.y += (dy / dist) * 8;
-            player.speed = -player.speed * 0.3;
-            checkPlayerBounds();
-        }
-    }
-
     for (const v of trafficVehicles) {
         ctx.save();
         ctx.translate(v.x, v.y);

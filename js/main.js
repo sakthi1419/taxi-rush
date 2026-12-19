@@ -14,8 +14,10 @@ function gameLoop(timestamp) {
     drawCity(currentLevel);
     if (gameState === "playing") {
         updatePassengers(dt);
-        updateTraffic(dt);
-        updatePlayer(dt);
+        if (gameState === "playing") {
+            updateTraffic(dt);
+            updatePlayer(dt);
+        }
     }
     drawPassengers();
     drawDestination();

@@ -1,14 +1,15 @@
 function drawHUD() {
     ctx.save();
+    const isUltimateRush = currentLevel === 4;
+    const hudHeight = isUltimateRush ? 64 : 38;
 
-    // Compact top HUD bar (38px) so it doesn't obstruct the city
     ctx.fillStyle = "rgba(23, 32, 51, 0.88)";
-    ctx.fillRect(0, 0, canvas.width, 38);
+    ctx.fillRect(0, 0, canvas.width, hudHeight);
     ctx.strokeStyle = "#FFD21F";
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(0, 38);
-    ctx.lineTo(canvas.width, 38);
+    ctx.moveTo(0, hudHeight);
+    ctx.lineTo(canvas.width, hudHeight);
     ctx.stroke();
 
     ctx.font = "bold 13px Arial";
@@ -25,6 +26,9 @@ function drawHUD() {
     if (levelComplete) {
         ctx.fillStyle = "#00E676";
         ctx.fillText("LEVEL COMPLETE! PRESS N FOR NEXT LEVEL", canvas.width / 2 + 25, 19);
+    } else if (isUltimateRush) {
+        ctx.fillStyle = "#4FC3F7";
+        ctx.fillText(`SIX FARES: ${levelDeliveriesCompleted}/6 DELIVERED`, canvas.width / 2, 19);
     } else if (activePassenger && activeDestination) {
         const secs = Math.ceil(deliveryTimeLeft);
         const isUrgent = secs <= 7;
@@ -50,6 +54,27 @@ function drawHUD() {
     ctx.fillStyle = "#FFFFFF";
     ctx.textAlign = "right";
     ctx.fillText(`SCORE: ${score}`, canvas.width - 14, 19);
+
+    if (isUltimateRush) {
+        const passengerStatus = activePassenger
+            ? `ON BOARD: ${activePassenger.label.toUpperCase()}`
+            : (nearbyPassenger
+                ? `PICK UP: ${nearbyPassenger.label.toUpperCase()}`
+                : "PASSENGER: WAITING");
+        const deadline = activePassenger ? `${Math.ceil(deliveryTimeLeft)}s` : "--";
+
+        ctx.font = "bold 11px Arial";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = Math.ceil(deliveryTimeLeft) <= 5 && activePassenger ? "#FF5252" : "#FFFFFF";
+        ctx.textAlign = "left";
+        ctx.fillText(`FARE DEADLINE: ${deadline}`, 14, 51);
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#A5D6A7";
+        ctx.fillText(passengerStatus, canvas.width / 2, 51);
+        ctx.textAlign = "right";
+        ctx.fillStyle = levelTimeLeft <= 30 ? "#FF5252" : "#FFD21F";
+        ctx.fillText(`RUSH TIMER: ${Math.ceil(levelTimeLeft)}s`, canvas.width - 14, 51);
+    }
 
     ctx.restore();
 
@@ -151,9 +176,14 @@ function drawOverlayScreen() {
     ctx.textBaseline = "middle";
 
     if (gameState === "level_complete") {
+        const finalLevelComplete = currentLevel === LEVEL_LAYOUTS.length - 1;
         ctx.fillStyle = "#00E676";
         ctx.font = "bold 26px Arial";
-        ctx.fillText(`LEVEL ${currentLevel + 1} COMPLETE!`, canvas.width / 2, panelY + 45);
+        ctx.fillText(
+            finalLevelComplete ? "ULTIMATE TAXI RUSH CONQUERED!" : `LEVEL ${currentLevel + 1} COMPLETE!`,
+            canvas.width / 2,
+            panelY + 45
+        );
 
         ctx.fillStyle = "#FFFFFF";
         ctx.font = "16px Arial";
@@ -165,13 +195,18 @@ function drawOverlayScreen() {
             panelY + 164
         );
 
-        drawButton(panelX + 30, panelY + 225, 125, 42, "CONTINUE", "#00E676", "#172033", continueToNextLevel);
-        drawButton(panelX + 168, panelY + 225, 125, 42, "RESTART", "#FFD21F", "#172033", restartLevel);
-        drawButton(panelX + 306, panelY + 225, 125, 42, "MAIN MENU", "#4FC3F7", "#172033", goToMainMenu);
+        if (finalLevelComplete) {
+            drawButton(panelX + 85, panelY + 225, 135, 42, "PLAY AGAIN", "#FFD21F", "#172033", restartLevel);
+            drawButton(panelX + 240, panelY + 225, 135, 42, "MAIN MENU", "#4FC3F7", "#172033", goToMainMenu);
+        } else {
+            drawButton(panelX + 30, panelY + 225, 125, 42, "CONTINUE", "#00E676", "#172033", continueToNextLevel);
+            drawButton(panelX + 168, panelY + 225, 125, 42, "RESTART", "#FFD21F", "#172033", restartLevel);
+            drawButton(panelX + 306, panelY + 225, 125, 42, "MAIN MENU", "#4FC3F7", "#172033", goToMainMenu);
+        }
     } else if (gameState === "game_over") {
         ctx.fillStyle = "#FF5252";
         ctx.font = "bold 26px Arial";
-        ctx.fillText("GAME OVER - TIME EXPIRED!", canvas.width / 2, panelY + 45);
+        ctx.fillText(gameOverReason || "GAME OVER - TIME EXPIRED!", canvas.width / 2, panelY + 45);
 
         ctx.fillStyle = "#FFFFFF";
         ctx.font = "16px Arial";

@@ -87,6 +87,9 @@ function resolvePlayerCollisions(prevX, prevY, levelIndex = 0) {
 
     for (const obs of obstacles) {
         if (checkRectOverlap(playerBounds, obs)) {
+            if (levelIndex === 4 && typeof registerLevelFiveCollision === "function") {
+                registerLevelFiveCollision();
+            }
             const targetX = player.x;
             const targetY = player.y;
 
