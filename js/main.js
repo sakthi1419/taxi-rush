@@ -16,6 +16,7 @@ function gameLoop(timestamp) {
     drawPassengers();
     updatePlayer(dt);
     drawTaxi();
+    drawHUD();
 
     requestAnimationFrame(gameLoop);
 }

@@ -59,6 +59,23 @@ const HAIR_COLORS = ["#2C1B18", "#5D4037", "#D7A86E", "#1C1C1C"];
 
 let passengers = [];
 let passengerAnimTime = 0;
+let activePassenger = null;
+let nearbyPassenger = null;
+const PICKUP_RADIUS = 55;
+
+window.addEventListener("keydown", (e) => {
+    if (e.key.toLowerCase() === "e" && !e.repeat) {
+        tryPickupPassenger();
+    }
+});
+
+function tryPickupPassenger() {
+    if (activePassenger !== null || nearbyPassenger === null) return;
+
+    nearbyPassenger.state = "picked_up";
+    activePassenger = nearbyPassenger;
+    nearbyPassenger = null;
+}
 
 function isPointClearOfObstacles(x, y, size, obstacles) {
     const box = { x: x - size / 2, y: y - size / 2, width: size, height: size };
@@ -72,6 +89,8 @@ function isPointClearOfObstacles(x, y, size, obstacles) {
 
 function spawnPassengers(levelIndex = 0) {
     passengers = [];
+    activePassenger = null;
+    nearbyPassenger = null;
     const config = LEVEL_PASSENGER_CONFIG[levelIndex % LEVEL_PASSENGER_CONFIG.length];
     const obstacles = getLevelObstacles(levelIndex);
 
@@ -103,6 +122,19 @@ function spawnPassengers(levelIndex = 0) {
 
 function updatePassengers(dt) {
     passengerAnimTime += dt;
+
+    nearbyPassenger = null;
+    if (activePassenger !== null) return;
+
+    let closestDist = PICKUP_RADIUS;
+    for (const p of passengers) {
+        if (p.state !== "waiting") continue;
+        const dist = Math.hypot(player.x - p.x, player.y - p.y);
+        if (dist <= closestDist) {
+            closestDist = dist;
+            nearbyPassenger = p;
+        }
+    }
 }
 
 function drawPassengers() {
@@ -166,4 +198,31 @@ function drawPassengers() {
 
         ctx.restore();
     }
+
+    if (nearbyPassenger && activePassenger === null) {
+        drawPickupPrompt(nearbyPassenger.x, nearbyPassenger.y - 44);
+    }
+}
+
+function drawPickupPrompt(x, y) {
+    const text = "Press E to Pick Up";
+    ctx.save();
+    ctx.font = "bold 12px Arial";
+    const textWidth = ctx.measureText(text).width;
+    const boxW = textWidth + 16;
+    const boxH = 22;
+    const clampedX = Math.max(boxW / 2 + 6, Math.min(canvas.width - boxW / 2 - 6, x));
+    const clampedY = Math.max(boxH + 6, y);
+
+    ctx.fillStyle = "rgba(23, 32, 51, 0.9)";
+    ctx.fillRect(clampedX - boxW / 2, clampedY - boxH / 2, boxW, boxH);
+    ctx.strokeStyle = "#FFD21F";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(clampedX - boxW / 2, clampedY - boxH / 2, boxW, boxH);
+
+    ctx.fillStyle = "#FFD21F";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(text, clampedX, clampedY);
+    ctx.restore();
 }
